@@ -137,7 +137,7 @@ class CDSDataExtractionRequest(BaseModel):
     model_id: str
     space_id: Optional[str] = None
     actual_limit: int = Field(default=20, ge=1, le=100)
-    synthetic_count: int = Field(default=70, ge=0, le=200)
+    synthetic_count: int = Field(default=50, ge=0, le=200)
     seed: int = 42
     privacy_policy: Dict[str, Any] = Field(default_factory=dict)
 
@@ -176,7 +176,7 @@ class CDSAnalyzeModelRequest(BaseModel):
     model_id: str
     space_id: Optional[str] = None
     actual_limit: int = Field(default=20, ge=1, le=100)
-    synthetic_count: int = Field(default=70, ge=0, le=200)
+    synthetic_count: int = Field(default=50, ge=0, le=200)
     seed: int = 42
     privacy_policy: Dict[str, Any] = Field(default_factory=dict)
 

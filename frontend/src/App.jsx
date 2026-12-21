@@ -5,8 +5,8 @@ import DashboardGrid from './components/DashboardGrid';
 import BlueprintSidebar from './components/BlueprintSidebar';
 import WidgetRenderer from './components/WidgetRenderer';
 import ChartBuilderPane from './components/ChartBuilderPane';
-import DemoModeWorkspace from './components/DemoModeWorkspace';
 import CDSWorkspace from './components/cds/CDSWorkspace';
+import SAPAnalyticalExplorer from './components/cds/SAPAnalyticalExplorer';
 import { generateChartTitle, CHART_TYPE_LABELS, recomputeCanvasCoordinates, recomputeKpiCoordinates } from './utils/chartUtils';
 import './App.css';
 
@@ -678,61 +678,31 @@ function App() {
           <div className="mode-switcher" role="group" aria-label="Application Mode">
             <button
               type="button"
+              className={`mode-switch-btn ${appMode === 'cds_explorer' ? 'active' : ''}`}
+              onClick={() => setAppMode('cds_explorer')}
+            >
+              SAP CDS Explorer
+            </button>
+            <button
+              type="button"
               className={`mode-switch-btn ${appMode === 'cds' ? 'active' : ''}`}
               onClick={() => setAppMode('cds')}
             >
               SAP CDS Views
             </button>
-            <button
-              type="button"
-              className={`mode-switch-btn ${appMode === 'demo' ? 'active' : ''}`}
-              onClick={() => setAppMode('demo')}
-            >
-              Datasphere Demo
-            </button>
-            <button
-              type="button"
-              className={`mode-switch-btn ${appMode === 'live' ? 'active' : ''}`}
-              onClick={() => setAppMode('live')}
-            >
-              Live SAP Mode
-            </button>
           </div>
-
-          {appMode === 'live' && (
-            <>
-              <button
-                className="btn-secondary"
-                onClick={() => setShowSpacesPanel(true)}
-                style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px' }}
-              >
-                <LayoutTemplate size={18} />
-                Spaces ({models.filter(m => m.spaceId && m.modelId).length})
-              </button>
-
-              <button
-                className="btn-generate"
-                style={{ height: '42px' }}
-                onClick={handleGetRecommendations}
-                disabled={isGenerating || models.filter(m => m.spaceId && m.modelId).length === 0}
-              >
-                {isGenerating ? <Loader2 size={18} className="spin" /> : <Sparkles size={18} />}
-                {isGenerating ? 'Analyzing...' : 'Get Recommendations'}
-              </button>
-            </>
-          )}
         </div>
       </header>
       )}
 
       {/* Main Content Area */}
-      {appMode === 'cds' ? (
+      {appMode === 'cds_explorer' ? (
+        <main className="main-content">
+          <SAPAnalyticalExplorer apiBase={API_BASE} />
+        </main>
+      ) : appMode === 'cds' ? (
         <main className="main-content">
           <CDSWorkspace apiBase={API_BASE} onDashboardActiveChange={setSacDashboardActive} />
-        </main>
-      ) : appMode === 'demo' ? (
-        <main className="main-content">
-          <DemoModeWorkspace apiBase={API_BASE} onDashboardActiveChange={setSacDashboardActive} />
         </main>
       ) : (
       <main className="main-content">

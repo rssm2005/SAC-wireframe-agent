@@ -83,7 +83,6 @@ const CDSWorkspace = ({ apiBase = '', onDashboardActiveChange }) => {
         const list = viewsRes.data?.views || [];
         setCatalogViews(list);
         setBusinessAreas(viewsRes.data?.business_areas || []);
-        setSelectedModelIds((prev) => (prev.length === 0 && list[0] ? [list[0].cds_technical_name] : prev));
       } catch (err) {
         if (!cancelled) setError(`Unable to load SAP CDS Views (${err.message}).`);
       }
@@ -112,7 +111,7 @@ const CDSWorkspace = ({ apiBase = '', onDashboardActiveChange }) => {
       const res = await axios.post(`${apiBase}/api/v1/cds/analyze-model`, {
         model_id: modelId,
         actual_limit: 20,
-        synthetic_count: 70,
+        synthetic_count: 50,
         seed: 42,
         privacy_policy: policyOverride,
       });

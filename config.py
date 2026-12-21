@@ -31,11 +31,15 @@ elif _env_example_path.exists():
 else:
     print(f"⚠️  No .env file found at {_env_path}.")
 
-# SAP Datasphere OData Configuration
-DATASPHERE_BASE_URL = os.getenv("DATASPHERE_BASE_URL")
-OAUTH_TOKEN_URL = os.getenv("OAUTH_TOKEN_URL")
-OAUTH_CLIENT_ID = os.getenv("OAUTH_CLIENT_ID")
-OAUTH_CLIENT_SECRET = os.getenv("OAUTH_CLIENT_SECRET")
+# SAP Analytical Model / CDS OData V2 Configuration
+SAP_HOST = os.getenv("SAP_HOST", "").strip()
+SAP_PORT = os.getenv("SAP_PORT", "443").strip()
+SAP_CLIENT = os.getenv("SAP_CLIENT", "100").strip()
+SAP_SERVICE = os.getenv("SAP_SERVICE", "").strip()
+SAP_USER = os.getenv("SAP_USER", "").strip()
+SAP_PASSWORD = os.getenv("SAP_PASSWORD", "")
+SAP_BEARER_TOKEN = os.getenv("SAP_BEARER_TOKEN", "").strip()
+VERIFY_SSL = os.getenv("VERIFY_SSL", "true").strip().lower() not in ("0", "false", "no")
 
 # SAP S/4HANA CDS Consumption View Configuration
 S4HANA_BASE_URL = os.getenv("S4HANA_BASE_URL")

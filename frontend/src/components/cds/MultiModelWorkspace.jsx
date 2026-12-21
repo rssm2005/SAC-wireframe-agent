@@ -137,7 +137,7 @@ const MultiModelWorkspace = ({
                             className="sac-topn-btn"
                             onClick={() => { setInspectingId(v.cds_technical_name); setInspectMode('data'); }}
                           >
-                            <Eye size={11} /> 20+70 Data
+                            <Eye size={11} /> 20+50 Data
                           </button>
                         </div>
                       )}

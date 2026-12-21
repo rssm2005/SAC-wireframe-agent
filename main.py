@@ -53,11 +53,12 @@ from utils.sac_visualization_registry import REGISTRY_VERSION as SAC_REGISTRY_VE
 from utils.design import load_guidelines, style_for_chart, check_accessibility
 from agents.builder import build_widget_payload, build_story_payload
 from agents.drift import find_missing_fields, propose_repairs, triage, apply_repair
-from clients import sap_client
+from cds_connector.client import SAPODataError
+from cds_connector.router import fetch_odata_sample_data, router as cds_analytical_router
 
 app = FastAPI(
     title="Junior SAC Agent API",
-    description="Automated BI Developer Agent for SAP Datasphere to SAC",
+    description="Automated BI Developer Agent for SAP S/4HANA CDS to SAC",
     version="1.0.0"
 )
 
@@ -79,103 +80,14 @@ async def startup_event():
 def health_check():
     return {"status": "Agent is running and ready."}
 
+
+app.include_router(cds_analytical_router)
+
 @app.post("/api/v1/recommend-charts")
 async def recommend_charts(req: RecommendChartsRequest):
-    model_ids_str = ", ".join([f"{m.space_id}/{m.model_id}" for m in req.models])
-    console.print(Panel(f"[bold cyan]=== New Real-Time Request: Recommend Charts for {model_ids_str} ===[/bold cyan]"))
-    
-    async def generate():
-        yield "data: " + json.dumps({"status": f"Connecting to SAP Datasphere for {len(req.models)} models...", "step": 1, "total": 4}) + "\n\n"
-        
-        from agents.data_generator import generate_mock_dataset, generate_fallback_from_metadata
-        
-        shapes = []
-        all_metadata_dicts = {"dimensions": {}, "measures": {}}
-        all_mock_datasets = {}
-        
-        def fetch_for_model(m):
-            console.print(f"[cyan]0. Fetching Live Metadata from SAP Datasphere ({m.space_id}/{m.model_id})...[/cyan]")
-            metadata = sap_client.fetch_datasphere_metadata(m.space_id, m.model_id)
-            if not metadata:
-                return None
-            
-            fields = profile_fields(metadata)
-            
-            field_output = [f"\n[cyan]1. Profiling BDC metadata for {m.model_id}...[/cyan]"]
-            for f in fields:
-                field_output.append(f"  {f.name:<20} role={f.role.value:<10} type={f.data_type}")
-            console.print("\n".join(field_output))
-                
-            console.print(f"\n[cyan]1.5 Fetching Live Data Preview for {m.model_id}...[/cyan]")
-            live_data = sap_client.fetch_live_data_preview(m.space_id, m.model_id, limit=10)
-            if not live_data:
-                console.print(f"[yellow]ℹ️ Live data unavailable for {m.model_id}. Generating 10 mock preview rows from metadata fallback...[/yellow]")
-                live_data = generate_fallback_from_metadata(fields, num_rows=10)
-
-            shape = build_shape(fields, live_data_preview=live_data)
-            shape.model_id = m.model_id
-
-            avail_dims = [f.technical_name for f in fields if f.role.value in ("dimension", "time")]
-            avail_meas = [f.technical_name for f in fields if f.role.value == "measure"]
-
-            mock_ds = generate_mock_dataset(fields, live_data, num_rows=20)
-            return {
-                "model_id": m.model_id,
-                "shape": shape,
-                "dims": avail_dims,
-                "meas": avail_meas,
-                "mock_ds": mock_ds
-            }
-
-        yield "data: " + json.dumps({"status": "Fetching and Profiling all metadata in parallel...", "step": 2, "total": 4}) + "\n\n"
-        
-        results = []
-        loop = asyncio.get_running_loop()
-        with concurrent.futures.ThreadPoolExecutor(max_workers=min(5, max(1, len(req.models)))) as executor:
-            futures = [loop.run_in_executor(executor, fetch_for_model, m) for m in req.models]
-            completed = 0
-            for coro in asyncio.as_completed(futures):
-                res = await coro
-                completed += 1
-                if res:
-                    results.append(res)
-                    yield "data: " + json.dumps({"status": f"Fetched metadata for {res['model_id']} ({completed}/{len(req.models)})...", "step": 2, "total": 4}) + "\n\n"
-                    
-        if not results:
-            yield "data: " + json.dumps({"error": "Failed to fetch metadata for any of the requested models. Check .env configuration and logs."}) + "\n\n"
-            return
-            
-        for res in results:
-            shapes.append(res["shape"])
-            all_metadata_dicts["dimensions"][res["model_id"]] = res["dims"]
-            all_metadata_dicts["measures"][res["model_id"]] = res["meas"]
-            if res["mock_ds"]:
-                all_mock_datasets[res["model_id"]] = res["mock_ds"]
-
-        yield "data: " + json.dumps({"status": "Agentic LLM deeply analyzing data and charting optimal dashboard...", "step": 3, "total": 4}) + "\n\n"
-
-        console.print("\n[cyan]2. Chart selection (Multi-Widget Blueprint) for multiple models...[/cyan]")
-        recs = await asyncio.to_thread(select_charts, shapes)
-        
-        yield "data: " + json.dumps({"status": "Aggregating dynamic realistic mock dataset for UI preview...", "step": 4, "total": 4}) + "\n\n"
-        
-        final_response = RecommendChartsResponse(
-            recommendations=recs,
-            metadata=all_metadata_dicts,
-            mock_dataset=all_mock_datasets
-        )
-        
-        resp_dict = final_response.dict() if hasattr(final_response, "dict") else final_response.model_dump()
-        yield "data: " + json.dumps({"result": resp_dict}) + "\n\n"
-
-    return StreamingResponse(
-        generate(), 
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no"
-        }
+    raise HTTPException(
+        status_code=410,
+        detail="SAP Datasphere live connection has been removed. Use SAP CDS Analytical Model endpoints (/api/models, /api/metadata/{model_name}, /api/data/{model_name}, or /api/v1/cds/*).",
     )
 
 @app.post("/api/v1/generate-story", response_model=StoryResponse)
@@ -410,12 +322,12 @@ cds_multi_dash_gen = MultiDashboardGenerator()
 
 @app.post("/api/v1/cds/analyze-model")
 async def cds_analyze_single_model(req: CDSAnalyzeModelRequest):
-    """Independent end-to-end analysis for ONE CDS Consumption View."""
-    pkg, classified = _extract_and_classify_cds(req.model_id, req.space_id)
+    """Independent end-to-end analysis for ONE live SAP CDS Consumption View."""
+    pkg, classified = await _extract_and_classify_cds(req.model_id, req.space_id)
     policy = LlmDataSharingPolicy(**req.privacy_policy) if req.privacy_policy else LlmDataSharingPolicy()
 
-    actual_rows, origin, is_live = cds_preview_service.retrieve_actual_records(
-        classified, limit=req.actual_limit, seed=req.seed
+    actual_rows, origin, is_live, fetch_note = await _retrieve_live_actuals(
+        classified.model_id, limit=req.actual_limit
     )
     privacy_report = cds_preview_service.apply_privacy_policy(actual_rows, classified, policy)
     synthetic_rows = cds_synth_generator.generate_from_actual(
@@ -431,9 +343,13 @@ async def cds_analyze_single_model(req: CDSAnalyzeModelRequest):
         is_live_sap=is_live,
         seed=req.seed,
         actual_disclaimer=(
-            f"LIVE SAP S/4HANA DATA — {len(actual_rows)} actual records."
-            if is_live
-            else f"LOCAL CDS REFERENCE ACTUALS — {len(actual_rows)} reference records for {classified.model_id} (not live SAP production data)."
+            f"LIVE SAP S/4HANA DATA — {len(actual_rows)} actual records retrieved via OData."
+            if is_live and not fetch_note
+            else fetch_note or f"0 actual records retrieved for {classified.model_id}."
+        ),
+        synthetic_disclaimer=(
+            f"{len(synthetic_rows)} synthetic records generated locally from profiled {len(actual_rows)}-row distributions for layout/chart testing. "
+            "NEVER present synthetic rows as actual SAP business results."
         ),
     )
 
@@ -478,10 +394,10 @@ async def cds_analyze_single_model(req: CDSAnalyzeModelRequest):
 
 
 @app.post("/api/v1/cds/cross-model-analysis")
-def cds_cross_model_analysis(req: CDSCrossModelRequest):
+async def cds_cross_model_analysis(req: CDSCrossModelRequest):
     models = []
     for mid in req.model_ids:
-        _, classified = _extract_and_classify_cds(mid)
+        _, classified = await _extract_and_classify_cds(mid)
         models.append(classified)
     relationships = cds_cross_analyzer.analyze(models)
     return {
@@ -491,8 +407,8 @@ def cds_cross_model_analysis(req: CDSCrossModelRequest):
 
 
 @app.post("/api/v1/cds/validate-chart")
-def cds_validate_custom_chart(req: CDSValidateChartRequest):
-    _, classified = _extract_and_classify_cds(req.model_id, req.space_id)
+async def cds_validate_custom_chart(req: CDSValidateChartRequest):
+    _, classified = await _extract_and_classify_cds(req.model_id, req.space_id)
     ok, errors, item = cds_chart_recommender.validate_custom_chart(
         classified,
         chart_type=req.chart_type,
@@ -510,7 +426,7 @@ def cds_validate_custom_chart(req: CDSValidateChartRequest):
 
 
 @app.post("/api/v1/cds/generate-dashboards")
-def cds_generate_multi_dashboards(req: CDSGenerateDashboardsRequest):
+async def cds_generate_multi_dashboards(req: CDSGenerateDashboardsRequest):
     if not req.dashboards:
         raise HTTPException(status_code=422, detail="At least one dashboard configuration is required.")
 
@@ -519,7 +435,7 @@ def cds_generate_multi_dashboards(req: CDSGenerateDashboardsRequest):
         for w in d.get("widgets", []):
             sid = w.get("source_model_id")
             if sid and sid not in models_by_id:
-                _, classified = _extract_and_classify_cds(sid)
+                _, classified = await _extract_and_classify_cds(sid)
                 models_by_id[sid] = classified
 
     try:
@@ -548,11 +464,11 @@ async def cds_llm_design_dashboard(req: CDSLLMDesignRequest):
     models = []
     understandings = {}
     for mid in req.model_ids:
-        _, classified = _extract_and_classify_cds(mid)
+        _, classified = await _extract_and_classify_cds(mid)
         models.append(classified)
         rows = req.actual_records_by_model.get(mid)
         if not rows:
-            rows, _, _ = cds_preview_service.retrieve_actual_records(classified, limit=20, seed=42)
+            rows, _, _, _ = await _retrieve_live_actuals(classified.model_id, limit=20)
         understandings[mid] = cds_understanding_engine.analyze(classified, rows, lineage_scope="actual_only")
 
     blueprint = await asyncio.to_thread(
@@ -580,15 +496,32 @@ cds_custom_kpi_service = CustomKPIService()
 sac_blueprint_generator = SACBlueprintGenerator()
 
 
-def _extract_and_classify_cds(model_id: str, space_id: str | None = None):
+async def _extract_and_classify_cds(model_id: str, space_id: str | None = None):
     try:
-        pkg = cds_extractor.extract_package(model_id=model_id, space_id=space_id)
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        pkg = await cds_extractor.extract_package_live(model_id=model_id, space_id=space_id)
+    except SAPODataError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"CDS metadata extraction failed: {exc}")
     classified = classify_model(pkg.metadata)
     return pkg, classified
+
+
+async def _retrieve_live_actuals(model_id: str, limit: int = 20):
+    """Fetch top N live rows from SAP OData for the given EntitySet."""
+    try:
+        res = await fetch_odata_sample_data(model_name=model_id, top=limit)
+        rows = res.get("rows", [])
+        for r in rows:
+            if isinstance(r, dict):
+                r["__lineage"] = "actual"
+        return rows, "live_s4hana_odata", True, None
+    except SAPODataError as exc:
+        return [], "live_s4hana_odata_error", True, f"SAP OData fetch warning ({exc.status_code}): {exc.detail}"
+    except HTTPException as exc:
+        return [], "live_s4hana_odata_error", True, f"SAP OData fetch warning: {exc.detail}"
+    except Exception as exc:
+        return [], "live_s4hana_odata_error", True, f"SAP OData fetch warning: {exc}"
 
 
 @app.get("/api/v1/cds/status")
@@ -603,22 +536,24 @@ def cds_status():
 
 
 @app.get("/api/v1/cds/views")
-def cds_list_views(search: str | None = None, business_area: str | None = None):
+async def cds_list_views(search: str | None = None, business_area: str | None = None):
     try:
-        views = cds_adapter.list_views(search=search, business_area=business_area)
-        areas = sorted({v.business_area for v in cds_adapter.list_views()})
+        views = await cds_adapter.list_views_live(search=search, business_area=business_area)
+        areas = sorted({v.business_area for v in views})
         return {
             "views": [v.model_dump() for v in views],
             "business_areas": areas,
             "connection_status": cds_adapter.get_connection_status(),
         }
+    except SAPODataError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"CDS view discovery failed: {exc}")
 
 
 @app.post("/api/v1/cds/extract-metadata")
-def cds_extract_metadata(req: CDSViewRequest):
-    pkg, classified = _extract_and_classify_cds(req.model_id, req.space_id)
+async def cds_extract_metadata(req: CDSViewRequest):
+    pkg, classified = await _extract_and_classify_cds(req.model_id, req.space_id)
     return {
         "package": pkg.model_dump(),
         "classified_model": classified.model_dump(),
@@ -626,12 +561,12 @@ def cds_extract_metadata(req: CDSViewRequest):
 
 
 @app.post("/api/v1/cds/extract-data")
-def cds_extract_data(req: CDSDataExtractionRequest):
-    pkg, classified = _extract_and_classify_cds(req.model_id, req.space_id)
+async def cds_extract_data(req: CDSDataExtractionRequest):
+    pkg, classified = await _extract_and_classify_cds(req.model_id, req.space_id)
     policy = LlmDataSharingPolicy(**req.privacy_policy) if req.privacy_policy else LlmDataSharingPolicy()
 
-    actual_rows, origin, is_live = cds_preview_service.retrieve_actual_records(
-        classified, limit=req.actual_limit, seed=req.seed
+    actual_rows, origin, is_live, fetch_note = await _retrieve_live_actuals(
+        classified.model_id, limit=req.actual_limit
     )
     privacy_report = cds_preview_service.apply_privacy_policy(actual_rows, classified, policy)
     synthetic_rows = cds_synth_generator.generate_from_actual(
@@ -648,8 +583,12 @@ def cds_extract_data(req: CDSDataExtractionRequest):
         seed=req.seed,
         actual_disclaimer=(
             f"LIVE SAP S/4HANA DATA — {len(actual_rows)} actual records retrieved via OData."
-            if is_live
-            else f"LOCAL CDS REFERENCE ACTUALS — {len(actual_rows)} reference records for {classified.model_id} (S/4HANA credentials not configured; not live SAP production data)."
+            if is_live and not fetch_note
+            else fetch_note or f"0 actual records retrieved for {classified.model_id}."
+        ),
+        synthetic_disclaimer=(
+            f"{len(synthetic_rows)} synthetic records generated locally from profiled {len(actual_rows)}-row distributions for layout/chart testing. "
+            "NEVER present synthetic rows as actual SAP business results."
         ),
     )
 
@@ -682,21 +621,21 @@ def cds_extract_data(req: CDSDataExtractionRequest):
 
 
 @app.post("/api/v1/cds/understand")
-def cds_understand_data(req: CDSUnderstandRequest):
-    _, classified = _extract_and_classify_cds(req.model_id, req.space_id)
+async def cds_understand_data(req: CDSUnderstandRequest):
+    _, classified = await _extract_and_classify_cds(req.model_id, req.space_id)
     records = req.records
     if not records:
-        records, _, _ = cds_preview_service.retrieve_actual_records(classified, limit=20, seed=42)
+        records, _, _, _ = await _retrieve_live_actuals(classified.model_id, limit=20)
     report = cds_understanding_engine.analyze(classified, records, lineage_scope=req.lineage_scope)
     return report.model_dump()
 
 
 @app.post("/api/v1/cds/recommend-kpis")
 async def cds_recommend_kpis(req: CDSRecommendKpisRequest):
-    _, classified = _extract_and_classify_cds(req.model_id, req.space_id)
+    _, classified = await _extract_and_classify_cds(req.model_id, req.space_id)
     actual_rows = req.actual_records
     if not actual_rows:
-        actual_rows, _, _ = cds_preview_service.retrieve_actual_records(classified, limit=20, seed=req.seed)
+        actual_rows, _, _, _ = await _retrieve_live_actuals(classified.model_id, limit=20)
 
     # Strictly metadata-only LLM recommendation + deterministic understanding & 100-pt scoring
     kpi_resp = await asyncio.to_thread(recommend_kpis, classified, 5, 6)
@@ -714,11 +653,11 @@ async def cds_recommend_kpis(req: CDSRecommendKpisRequest):
 
 
 @app.post("/api/v1/cds/validate-kpi")
-def cds_validate_kpi(req: CDSValidateKpiRequest):
-    _, classified = _extract_and_classify_cds(req.model_id, req.space_id)
+async def cds_validate_kpi(req: CDSValidateKpiRequest):
+    _, classified = await _extract_and_classify_cds(req.model_id, req.space_id)
     actual_rows = req.actual_records
     if not actual_rows:
-        actual_rows, _, _ = cds_preview_service.retrieve_actual_records(classified, limit=20, seed=42)
+        actual_rows, _, _, _ = await _retrieve_live_actuals(classified.model_id, limit=20)
     try:
         kpi_in = CustomKpiInput(**req.kpi)
     except Exception as exc:
@@ -738,8 +677,8 @@ def cds_validate_kpi(req: CDSValidateKpiRequest):
 
 
 @app.post("/api/v1/cds/generate-wireframe")
-def cds_generate_wireframe(req: CDSWireframeRequest):
-    _, classified = _extract_and_classify_cds(req.model_id, req.space_id)
+async def cds_generate_wireframe(req: CDSWireframeRequest):
+    _, classified = await _extract_and_classify_cds(req.model_id, req.space_id)
     if not req.selected_kpis:
         raise HTTPException(status_code=422, detail="At least one KPI must be selected before generating a wireframe.")
 

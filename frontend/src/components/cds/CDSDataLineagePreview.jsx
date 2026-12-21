@@ -46,12 +46,12 @@ const CDSDataLineagePreview = ({
               <TableIcon size={18} color="#1769C2" /> CDS Data Preview &amp; Lineage Separation
             </h3>
             <p className="demo-subtitle">
-              Strict separation between actual records ({lineage.actual_count ?? 20}), generated synthetic records ({lineage.synthetic_count ?? 70}), and exploratory combined view ({lineage.total_exploratory_count ?? 90}).
+              Strict separation between actual records ({lineage.actual_count ?? 20}), generated synthetic records ({lineage.synthetic_count ?? 50}), and exploratory combined view ({lineage.total_exploratory_count ?? 70}).
             </p>
           </div>
           {onRegenerate && (
             <button type="button" className="btn-toggle" onClick={onRegenerate} disabled={loading}>
-              <RefreshCw size={14} className={loading ? 'spin' : ''} /> Re-profile &amp; Regenerate 70 Synthetic
+              <RefreshCw size={14} className={loading ? 'spin' : ''} /> Re-profile &amp; Regenerate {lineage.synthetic_count ?? 50} Synthetic
             </button>
           )}
         </div>
@@ -62,7 +62,7 @@ const CDSDataLineagePreview = ({
           <div style={{ fontSize: '0.8rem' }}>
             <div><strong>Actual Lineage ({lineage.actual_count ?? 20} rows):</strong> {lineage.actual_disclaimer}</div>
             <div style={{ marginTop: '3px', color: '#475569' }}>
-              <strong>Synthetic Lineage ({lineage.synthetic_count ?? 70} rows):</strong> {lineage.synthetic_disclaimer}
+              <strong>Synthetic Lineage ({lineage.synthetic_count ?? 50} rows):</strong> {lineage.synthetic_disclaimer}
             </div>
           </div>
         </div>
