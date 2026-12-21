@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="4.0"
+           xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx"
+           xmlns:sap="http://www.sap.com/Protocols/SAPData">
+  <edmx:DataServices>
+    <Schema Namespace="cds_sd_customeranalyticsqry" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <EntityType Name="C_CustomerAnalyticsQryType">
+        <Key>
+          <PropertyRef Name="SoldToParty"/>
+          <PropertyRef Name="CalendarYearMonth"/>
+        </Key>
+
+        <Property Name="SoldToParty" Type="Edm.String" MaxLength="10" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CustomerGroup" Type="Edm.String" MaxLength="30" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="Country" Type="Edm.String" MaxLength="3" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="SalesRegion" Type="Edm.String" MaxLength="20" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="SalesOrganization" Type="Edm.String" MaxLength="4" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CompanyCode" Type="Edm.String" MaxLength="4" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CalendarYearMonth" Type="Edm.String" MaxLength="7" Nullable="false" sap:semantics="yearmonth" sap:aggregation-role="dimension"/>
+        <Property Name="CalendarQuarter" Type="Edm.String" MaxLength="7" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="TransactionCurrency" Type="Edm.String" MaxLength="3" Nullable="false" sap:semantics="currency-code"/>
+
+        <Property Name="CustomerNetRevenue" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount"/>
+        <Property Name="CustomerCostAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount"/>
+        <Property Name="ActiveCustomerCount" Type="Edm.Int32" Nullable="false" sap:aggregation-role="measure"/>
+        <Property Name="RepeatOrderCount" Type="Edm.Int32" Nullable="false" sap:aggregation-role="measure"/>
+        <Property Name="CustomerRetentionPct" Type="Edm.Decimal" Precision="5" Scale="2" Nullable="true" sap:aggregation-role="measure" sap:unit="%"/>
+      </EntityType>
+
+      <EntityContainer Name="Container">
+        <EntitySet Name="C_CustomerAnalyticsQry" EntityType="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType"/>
+      </EntityContainer>
+
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType">
+        <Annotation Term="VDM.viewType" String="CONSUMPTION"/>
+        <Annotation Term="Analytics.query" Bool="true"/>
+        <Annotation Term="CDS.BusinessArea" String="Customer Analytics"/>
+        <Annotation Term="Common.Label" String="Customer Performance &amp; Retention (C_CustomerAnalyticsQry)"/>
+        <Annotation Term="Core.Description" String="SAP S/4HANA CDS Consumption View for customer revenue concentration, retention rate, and repeat order behavior."/>
+      </Annotations>
+
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/SoldToParty">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="Customer"/>
+        <Annotation Term="Common.Label" String="Sold-To Customer"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/CustomerGroup">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="CustomerSegment"/>
+        <Annotation Term="Common.Label" String="Customer Group"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/Country">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Semantics.address.country" Bool="true"/>
+        <Annotation Term="Common.Label" String="Country"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/SalesRegion">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Semantics.address.region" Bool="true"/>
+        <Annotation Term="Common.Label" String="Sales Region"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/SalesOrganization">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="SalesOrganization"/>
+        <Annotation Term="Common.Label" String="Sales Organization"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/CompanyCode">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="CompanyCode"/>
+        <Annotation Term="Common.Label" String="Company Code"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/CalendarYearMonth">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsCalendarYearMonth" Bool="true"/>
+        <Annotation Term="Common.Label" String="Year-Month"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/CalendarQuarter">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsFiscalQuarter" Bool="true"/>
+        <Annotation Term="Common.Label" String="Calendar Quarter"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/TransactionCurrency">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsCurrency" Bool="true"/>
+        <Annotation Term="Common.Label" String="Transaction Currency"/>
+      </Annotations>
+
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/CustomerNetRevenue">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Measures.ISOCurrency" Path="TransactionCurrency"/>
+        <Annotation Term="Common.Label" String="Customer Net Revenue"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/CustomerCostAmount">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Measures.ISOCurrency" Path="TransactionCurrency"/>
+        <Annotation Term="Common.Label" String="Customer Cost Amount"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/ActiveCustomerCount">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/COUNT_DISTINCT"/>
+        <Annotation Term="Common.Label" String="Active Customers"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/RepeatOrderCount">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Common.Label" String="Repeat Orders"/>
+      </Annotations>
+      <Annotations Target="cds_sd_customeranalyticsqry.C_CustomerAnalyticsQryType/CustomerRetentionPct">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/AVG"/>
+        <Annotation Term="Measures.Unit" String="%"/>
+        <Annotation Term="Common.Label" String="Retention Rate %"/>
+      </Annotations>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

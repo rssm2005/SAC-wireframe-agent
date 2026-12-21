@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="4.0"
+           xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx"
+           xmlns:sap="http://www.sap.com/Protocols/SAPData">
+  <edmx:DataServices>
+    <Schema Namespace="cds_mm_productperfqry" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <EntityType Name="C_ProductPerformanceQryType">
+        <Key>
+          <PropertyRef Name="Material"/>
+          <PropertyRef Name="CalendarYearMonth"/>
+        </Key>
+
+        <Property Name="Material" Type="Edm.String" MaxLength="18" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="MaterialGroup" Type="Edm.String" MaxLength="40" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="SalesOrganization" Type="Edm.String" MaxLength="4" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="Country" Type="Edm.String" MaxLength="3" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CalendarYearMonth" Type="Edm.String" MaxLength="7" Nullable="false" sap:semantics="yearmonth" sap:aggregation-role="dimension"/>
+        <Property Name="CalendarQuarter" Type="Edm.String" MaxLength="7" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="TransactionCurrency" Type="Edm.String" MaxLength="3" Nullable="false" sap:semantics="currency-code"/>
+        <Property Name="OrderQuantityUnit" Type="Edm.String" MaxLength="3" Nullable="false" sap:semantics="unit-of-measure"/>
+
+        <Property Name="ProductRevenue" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount"/>
+        <Property Name="ProductCost" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount"/>
+        <Property Name="ProductQuantity" Type="Edm.Decimal" Precision="13" Scale="3" Nullable="false" sap:aggregation-role="measure" sap:semantics="quantity"/>
+        <Property Name="AverageSellingPrice" Type="Edm.Decimal" Precision="13" Scale="2" Nullable="true" sap:aggregation-role="measure" sap:semantics="amount"/>
+      </EntityType>
+
+      <EntityContainer Name="Container">
+        <EntitySet Name="C_ProductPerformanceQry" EntityType="cds_mm_productperfqry.C_ProductPerformanceQryType"/>
+      </EntityContainer>
+
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType">
+        <Annotation Term="VDM.viewType" String="CONSUMPTION"/>
+        <Annotation Term="Analytics.query" Bool="true"/>
+        <Annotation Term="CDS.BusinessArea" String="Product Analytics"/>
+        <Annotation Term="Common.Label" String="Product Revenue &amp; ASP — Analytical Query (C_ProductPerformanceQry)"/>
+        <Annotation Term="Core.Description" String="SAP S/4HANA CDS Consumption View for SKU-level revenue, unit volume, cost of goods sold, and average selling price."/>
+      </Annotations>
+
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/Material">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="Product"/>
+        <Annotation Term="Common.Label" String="Material"/>
+      </Annotations>
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/MaterialGroup">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="ProductGroup"/>
+        <Annotation Term="Common.Label" String="Material Group"/>
+      </Annotations>
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/SalesOrganization">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="SalesOrganization"/>
+        <Annotation Term="Common.Label" String="Sales Organization"/>
+      </Annotations>
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/Country">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Semantics.address.country" Bool="true"/>
+        <Annotation Term="Common.Label" String="Country"/>
+      </Annotations>
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/CalendarYearMonth">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsCalendarYearMonth" Bool="true"/>
+        <Annotation Term="Common.Label" String="Year-Month"/>
+      </Annotations>
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/CalendarQuarter">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsFiscalQuarter" Bool="true"/>
+        <Annotation Term="Common.Label" String="Calendar Quarter"/>
+      </Annotations>
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/TransactionCurrency">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsCurrency" Bool="true"/>
+        <Annotation Term="Common.Label" String="Transaction Currency"/>
+      </Annotations>
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/OrderQuantityUnit">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsUnit" Bool="true"/>
+        <Annotation Term="Common.Label" String="Order Quantity Unit"/>
+      </Annotations>
+
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/ProductRevenue">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Measures.ISOCurrency" Path="TransactionCurrency"/>
+        <Annotation Term="Common.Label" String="Product Revenue"/>
+      </Annotations>
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/ProductCost">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Measures.ISOCurrency" Path="TransactionCurrency"/>
+        <Annotation Term="Common.Label" String="Product Cost"/>
+      </Annotations>
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/ProductQuantity">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Measures.Unit" Path="OrderQuantityUnit"/>
+        <Annotation Term="Common.Label" String="Product Quantity"/>
+      </Annotations>
+      <Annotations Target="cds_mm_productperfqry.C_ProductPerformanceQryType/AverageSellingPrice">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/AVG"/>
+        <Annotation Term="Measures.ISOCurrency" Path="TransactionCurrency"/>
+        <Annotation Term="Common.Label" String="Average Selling Price"/>
+      </Annotations>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

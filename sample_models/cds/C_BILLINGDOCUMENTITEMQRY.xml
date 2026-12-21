@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="4.0"
+           xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx"
+           xmlns:sap="http://www.sap.com/Protocols/SAPData">
+  <edmx:DataServices>
+    <Schema Namespace="cds_sd_billingdocitemqry" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <EntityType Name="C_BillingDocumentItemQryType">
+        <Key>
+          <PropertyRef Name="BillingDocument"/>
+          <PropertyRef Name="BillingDocumentItem"/>
+        </Key>
+
+        <!-- ===== Organizational Dimensions (8) ===== -->
+        <Property Name="SalesOrganization" Type="Edm.String" MaxLength="4" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="DistributionChannel" Type="Edm.String" MaxLength="20" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="Division" Type="Edm.String" MaxLength="20" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CompanyCode" Type="Edm.String" MaxLength="4" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="Plant" Type="Edm.String" MaxLength="4" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="SalesOffice" Type="Edm.String" MaxLength="20" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="SalesGroup" Type="Edm.String" MaxLength="20" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="ShippingPoint" Type="Edm.String" MaxLength="4" Nullable="false" sap:aggregation-role="dimension"/>
+
+        <!-- ===== Customer Dimensions (7) ===== -->
+        <Property Name="PayerParty" Type="Edm.String" MaxLength="12" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="SoldToParty" Type="Edm.String" MaxLength="12" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="ShipToParty" Type="Edm.String" MaxLength="12" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CustomerGroup" Type="Edm.String" MaxLength="30" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CustomerRegion" Type="Edm.String" MaxLength="24" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CustomerCountry" Type="Edm.String" MaxLength="3" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CustomerIndustry" Type="Edm.String" MaxLength="30" Nullable="false" sap:aggregation-role="dimension"/>
+
+        <!-- ===== Product Dimensions (6) ===== -->
+        <Property Name="Material" Type="Edm.String" MaxLength="18" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="MaterialDescription" Type="Edm.String" MaxLength="60" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="MaterialGroup" Type="Edm.String" MaxLength="40" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="ProductCategory" Type="Edm.String" MaxLength="30" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="ProductHierarchy" Type="Edm.String" MaxLength="40" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="Brand" Type="Edm.String" MaxLength="24" Nullable="false" sap:aggregation-role="dimension"/>
+
+        <!-- ===== Billing Dimensions (8) ===== -->
+        <Property Name="BillingDocument" Type="Edm.String" MaxLength="10" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="BillingDocumentItem" Type="Edm.String" MaxLength="6" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="BillingDocumentType" Type="Edm.String" MaxLength="4" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="BillingDocumentIsCancelled" Type="Edm.String" MaxLength="12" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="BillingStatus" Type="Edm.String" MaxLength="20" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="BillingCategory" Type="Edm.String" MaxLength="20" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="PaymentTerms" Type="Edm.String" MaxLength="16" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="Incoterms" Type="Edm.String" MaxLength="10" Nullable="false" sap:aggregation-role="dimension"/>
+
+        <!-- ===== Geography & Channel Dimensions (4) ===== -->
+        <Property Name="Country" Type="Edm.String" MaxLength="3" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="Region" Type="Edm.String" MaxLength="24" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="City" Type="Edm.String" MaxLength="30" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="SalesChannel" Type="Edm.String" MaxLength="24" Nullable="false" sap:aggregation-role="dimension"/>
+
+        <!-- ===== Date / Time Dimensions (7) ===== -->
+        <Property Name="BillingDate" Type="Edm.Date" Nullable="false" sap:semantics="date" sap:aggregation-role="dimension"/>
+        <Property Name="PostingDate" Type="Edm.Date" Nullable="false" sap:semantics="date" sap:aggregation-role="dimension"/>
+        <Property Name="CreationDate" Type="Edm.Date" Nullable="false" sap:semantics="date" sap:aggregation-role="dimension"/>
+        <Property Name="CalendarYear" Type="Edm.String" MaxLength="4" Nullable="false" sap:semantics="year" sap:aggregation-role="dimension"/>
+        <Property Name="CalendarQuarter" Type="Edm.String" MaxLength="7" Nullable="false" sap:semantics="quarter" sap:aggregation-role="dimension"/>
+        <Property Name="CalendarMonth" Type="Edm.String" MaxLength="2" Nullable="false" sap:semantics="month" sap:aggregation-role="dimension"/>
+        <Property Name="YearMonth" Type="Edm.String" MaxLength="7" Nullable="false" sap:semantics="yearmonth" sap:aggregation-role="dimension"/>
+
+        <!-- ===== Currency & Unit References (2) ===== -->
+        <Property Name="TransactionCurrency" Type="Edm.String" MaxLength="3" Nullable="false" sap:semantics="currency-code"/>
+        <Property Name="BillingQuantityUnit" Type="Edm.String" MaxLength="3" Nullable="false" sap:semantics="unit-of-measure"/>
+
+        <!-- ===== Financial Measures (13) ===== -->
+        <Property Name="NetAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount" sap:unit="TransactionCurrency"/>
+        <Property Name="GrossAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount" sap:unit="TransactionCurrency"/>
+        <Property Name="TaxAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount" sap:unit="TransactionCurrency"/>
+        <Property Name="CostAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount" sap:unit="TransactionCurrency"/>
+        <Property Name="ProfitAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount" sap:unit="TransactionCurrency"/>
+        <Property Name="DiscountAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount" sap:unit="TransactionCurrency"/>
+        <Property Name="FreightAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount" sap:unit="TransactionCurrency"/>
+        <Property Name="CashDiscountAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount" sap:unit="TransactionCurrency"/>
+        <Property Name="NetPrice" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount" sap:unit="TransactionCurrency"/>
+        <Property Name="GrossPrice" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount" sap:unit="TransactionCurrency"/>
+        <Property Name="GrossMarginPercentage" Type="Edm.Decimal" Precision="7" Scale="2" Nullable="false" sap:aggregation-role="measure"/>
+        <Property Name="DiscountPercentage" Type="Edm.Decimal" Precision="7" Scale="2" Nullable="false" sap:aggregation-role="measure"/>
+        <Property Name="TaxPercentage" Type="Edm.Decimal" Precision="7" Scale="2" Nullable="false" sap:aggregation-role="measure"/>
+
+        <!-- ===== Quantity Measures (5) ===== -->
+        <Property Name="BillingQuantity" Type="Edm.Decimal" Precision="13" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="quantity" sap:unit="BillingQuantityUnit"/>
+        <Property Name="ReturnedQuantity" Type="Edm.Decimal" Precision="13" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="quantity" sap:unit="BillingQuantityUnit"/>
+        <Property Name="NetBilledQuantity" Type="Edm.Decimal" Precision="13" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="quantity" sap:unit="BillingQuantityUnit"/>
+        <Property Name="ConfirmedQuantity" Type="Edm.Decimal" Precision="13" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="quantity" sap:unit="BillingQuantityUnit"/>
+        <Property Name="OpenQuantity" Type="Edm.Decimal" Precision="13" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="quantity" sap:unit="BillingQuantityUnit"/>
+
+        <!-- ===== Count Measures (5) ===== -->
+        <Property Name="BillingDocumentCount" Type="Edm.Int32" Nullable="false" sap:aggregation-role="measure"/>
+        <Property Name="BillingItemCount" Type="Edm.Int32" Nullable="false" sap:aggregation-role="measure"/>
+        <Property Name="CustomerCount" Type="Edm.Int32" Nullable="false" sap:aggregation-role="measure"/>
+        <Property Name="MaterialCount" Type="Edm.Int32" Nullable="false" sap:aggregation-role="measure"/>
+        <Property Name="CancelledDocumentCount" Type="Edm.Int32" Nullable="false" sap:aggregation-role="measure"/>
+
+        <NavigationProperty Name="to_PayerParty" Type="cds_sd_billingdocitemqry.I_Customer">
+          <ReferentialConstraint Property="PayerParty" ReferencedProperty="Customer"/>
+        </NavigationProperty>
+        <NavigationProperty Name="to_Material" Type="cds_sd_billingdocitemqry.I_Product">
+          <ReferentialConstraint Property="Material" ReferencedProperty="Product"/>
+        </NavigationProperty>
+        <NavigationProperty Name="to_SalesOrganization" Type="cds_sd_billingdocitemqry.I_SalesOrganization">
+          <ReferentialConstraint Property="SalesOrganization" ReferencedProperty="SalesOrganization"/>
+        </NavigationProperty>
+      </EntityType>
+
+      <EntityContainer Name="Container">
+        <EntitySet Name="C_BillingDocumentItemQry" EntityType="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType"/>
+      </EntityContainer>
+
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType">
+        <Annotation Term="VDM.viewType" String="CONSUMPTION"/>
+        <Annotation Term="Analytics.query" Bool="true"/>
+        <Annotation Term="CDS.BusinessArea" String="Billing &amp; Finance"/>
+        <Annotation Term="Common.Label" String="Billing Document Item — Synthetic Demo Model (C_BillingDocumentItemQry)"/>
+        <Annotation Term="Core.Description" String="SYNTHETIC DEMO MODEL: Expanded SAP S/4HANA Billing Document Item CDS Consumption View with 23 measures, 33 business dimensions, 7 date/time fields, and 160 coherent synthetic records for pre-production demonstration."/>
+      </Annotations>
+
+      <!-- Labels & Semantics: Organizational -->
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/SalesOrganization"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Sales Organization"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/DistributionChannel"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Distribution Channel"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/Division"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Division"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CompanyCode"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Company Code"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/Plant"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Plant"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/SalesOffice"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Sales Office"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/SalesGroup"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Sales Group"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/ShippingPoint"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Shipping Point"/></Annotations>
+
+      <!-- Labels & Semantics: Customer -->
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/PayerParty"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Payer Customer"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/SoldToParty"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Sold-To Customer"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/ShipToParty"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Ship-To Customer"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CustomerGroup"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Customer Group"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CustomerRegion"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Customer Region"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CustomerCountry"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Semantics.address.country" Bool="true"/><Annotation Term="Common.Label" String="Customer Country"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CustomerIndustry"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Customer Industry"/></Annotations>
+
+      <!-- Labels & Semantics: Product -->
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/Material"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Material"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/MaterialDescription"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Material Description"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/MaterialGroup"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Material Group"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/ProductCategory"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Product Category"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/ProductHierarchy"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Product Hierarchy"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/Brand"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Brand"/></Annotations>
+
+      <!-- Labels & Semantics: Billing -->
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/BillingDocument"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Billing Document"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/BillingDocumentItem"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Billing Item"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/BillingDocumentType"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Billing Type"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/BillingDocumentIsCancelled"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Cancellation Flag"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/BillingStatus"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Billing Status"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/BillingCategory"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Billing Category"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/PaymentTerms"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Payment Terms"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/Incoterms"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Incoterms"/></Annotations>
+
+      <!-- Labels & Semantics: Geography & Channel -->
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/Country"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Semantics.address.country" Bool="true"/><Annotation Term="Common.Label" String="Country"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/Region"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Region"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/City"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="City"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/SalesChannel"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.Label" String="Sales Channel"/></Annotations>
+
+      <!-- Labels & Semantics: Date / Time -->
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/BillingDate"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.IsCalendarDate" Bool="true"/><Annotation Term="Common.Label" String="Billing Date"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/PostingDate"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.IsCalendarDate" Bool="true"/><Annotation Term="Common.Label" String="Posting Date"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CreationDate"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.IsCalendarDate" Bool="true"/><Annotation Term="Common.Label" String="Creation Date"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CalendarYear"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.IsCalendarYear" Bool="true"/><Annotation Term="Common.Label" String="Calendar Year"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CalendarQuarter"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.IsCalendarQuarter" Bool="true"/><Annotation Term="Common.Label" String="Calendar Quarter"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CalendarMonth"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.IsCalendarMonth" Bool="true"/><Annotation Term="Common.Label" String="Calendar Month"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/YearMonth"><Annotation Term="Analytics.Dimension" Bool="true"/><Annotation Term="Common.IsCalendarYearMonth" Bool="true"/><Annotation Term="Common.Label" String="Year-Month"/></Annotations>
+
+      <!-- Labels & Aggregations: Currency / Unit Refs -->
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/TransactionCurrency"><Annotation Term="Semantics.currencyCode" Bool="true"/><Annotation Term="Common.Label" String="Currency"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/BillingQuantityUnit"><Annotation Term="Semantics.unitOfMeasure" Bool="true"/><Annotation Term="Common.Label" String="Quantity Unit"/></Annotations>
+
+      <!-- Labels & Aggregations: Financial Measures (13) -->
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/NetAmount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.amount.currencyCode" String="TransactionCurrency"/><Annotation Term="Common.Label" String="Net Amount"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/GrossAmount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.amount.currencyCode" String="TransactionCurrency"/><Annotation Term="Common.Label" String="Gross Amount"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/TaxAmount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.amount.currencyCode" String="TransactionCurrency"/><Annotation Term="Common.Label" String="Tax Amount"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CostAmount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.amount.currencyCode" String="TransactionCurrency"/><Annotation Term="Common.Label" String="Cost Amount"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/ProfitAmount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.amount.currencyCode" String="TransactionCurrency"/><Annotation Term="Common.Label" String="Profit Amount"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/DiscountAmount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.amount.currencyCode" String="TransactionCurrency"/><Annotation Term="Common.Label" String="Discount Amount"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/FreightAmount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.amount.currencyCode" String="TransactionCurrency"/><Annotation Term="Common.Label" String="Freight Amount"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CashDiscountAmount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.amount.currencyCode" String="TransactionCurrency"/><Annotation Term="Common.Label" String="Cash Discount Amount"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/NetPrice"><Annotation Term="DefaultAggregation" EnumMember="AVG"/><Annotation Term="Semantics.amount.currencyCode" String="TransactionCurrency"/><Annotation Term="Common.Label" String="Net Unit Price"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/GrossPrice"><Annotation Term="DefaultAggregation" EnumMember="AVG"/><Annotation Term="Semantics.amount.currencyCode" String="TransactionCurrency"/><Annotation Term="Common.Label" String="Gross Unit Price"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/GrossMarginPercentage"><Annotation Term="DefaultAggregation" EnumMember="AVG"/><Annotation Term="Common.Label" String="Gross Margin %"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/DiscountPercentage"><Annotation Term="DefaultAggregation" EnumMember="AVG"/><Annotation Term="Common.Label" String="Discount %"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/TaxPercentage"><Annotation Term="DefaultAggregation" EnumMember="AVG"/><Annotation Term="Common.Label" String="Tax %"/></Annotations>
+
+      <!-- Labels & Aggregations: Quantity Measures (5) -->
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/BillingQuantity"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.quantity.unitOfMeasure" String="BillingQuantityUnit"/><Annotation Term="Common.Label" String="Billing Quantity"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/ReturnedQuantity"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.quantity.unitOfMeasure" String="BillingQuantityUnit"/><Annotation Term="Common.Label" String="Returned Quantity"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/NetBilledQuantity"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.quantity.unitOfMeasure" String="BillingQuantityUnit"/><Annotation Term="Common.Label" String="Net Billed Quantity"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/ConfirmedQuantity"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.quantity.unitOfMeasure" String="BillingQuantityUnit"/><Annotation Term="Common.Label" String="Confirmed Quantity"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/OpenQuantity"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Semantics.quantity.unitOfMeasure" String="BillingQuantityUnit"/><Annotation Term="Common.Label" String="Open Quantity"/></Annotations>
+
+      <!-- Labels & Aggregations: Count Measures (5) -->
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/BillingDocumentCount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Common.Label" String="Billing Document Count"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/BillingItemCount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Common.Label" String="Billing Item Count"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CustomerCount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Common.Label" String="Customer Count"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/MaterialCount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Common.Label" String="Material Count"/></Annotations>
+      <Annotations Target="cds_sd_billingdocitemqry.C_BillingDocumentItemQryType/CancelledDocumentCount"><Annotation Term="DefaultAggregation" EnumMember="SUM"/><Annotation Term="Common.Label" String="Cancelled Document Count"/></Annotations>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

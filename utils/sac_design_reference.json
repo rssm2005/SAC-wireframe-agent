@@ -1,0 +1,119 @@
+{
+  "reference_id": "sac_sales_perf_pptx_ref",
+  "reference_version": "2.0.0",
+  "source_document": "Sales_Performance_10_Dashboards 1 - Copy.pptx (Slides 1-18) + Official SAP Analytics Cloud Help (help.sap.com)",
+  "official_sac_references": [
+    "https://help.sap.com/docs/SAP_ANALYTICS_CLOUD/00f68c2e08b941f081002fd3691d86a7/41836ac6c47d4a96987622a7ecc422b0.html",
+    "https://help.sap.com/docs/SAP_ANALYTICS_CLOUD/00f68c2e08b941f081002fd3691d86a7/0527de560beb4f0dbced12522815aaef.html",
+    "https://help.sap.com/docs/SAP_ANALYTICS_CLOUD/00f68c2e08b941f081002fd3691d86a7/80e8dbfefe3e4f918432f37956dac208.html",
+    "https://help.sap.com/docs/SAP_ANALYTICS_CLOUD/00f68c2e08b941f081002fd3691d86a7/fe2d79f7f87b45b984e6e8046e7f5cf2.html",
+    "https://help.sap.com/docs/SAP_ANALYTICS_CLOUD/00f68c2e08b941f081002fd3691d86a7/c74d35c4218f49778edd86d3d96e0951.html"
+  ],
+  "usage_policy": "Visual and analytical design guidance ONLY grounded in official SAP Analytics Cloud principles. Never claim exact SAC feature parity, never hardcode example pages, never force unsupported chart types, and synchronize blue series colors for identical dimensions/measures across charts.",
+  "color_palette": {
+    "deep_navy_header": "#102D4F",
+    "primary_navy": "#12345A",
+    "royal_blue_accent": "#1769B0",
+    "secondary_blue": "#2788D8",
+    "sky_blue": "#66A9DF",
+    "light_blue": "#A9D0EF",
+    "pale_blue_surface": "#DCECF9",
+    "filter_panel_background": "#EAF3FC",
+    "canvas_background": "#F3F8FC",
+    "card_surface": "#FFFFFF",
+    "primary_text": "#172B45",
+    "secondary_text": "#64748B",
+    "border_subtle": "#DCE6F1",
+    "semantic_positive": "#16865B",
+    "semantic_negative": "#D14352",
+    "semantic_warning": "#D99A32",
+    "semantic_neutral": "#718096",
+    "synchronized_series_blue": ["#102D4F", "#1769B0", "#2788D8", "#66A9DF", "#A9D0EF", "#DCECF9"]
+  },
+  "typography": {
+    "font_family": "Inter, IBM Plex Sans, Segoe UI, sans-serif",
+    "dashboard_title": "19-22px semibold, Deep Navy (#12345A)",
+    "section_and_chart_title": "13-15px semibold, Royal Blue (#1769C2)",
+    "subtitle_and_units": "10-11px regular, muted blue-grey (#64748B)",
+    "kpi_value": "23-28px bold, tabular numerals, Primary Text (#172B45)",
+    "kpi_label": "12-13px medium, wrapping up to 2 lines (never ellipsis-truncated)",
+    "filter_text": "11-12px medium",
+    "chart_labels_and_legends": "11-12px"
+  },
+  "card_styling": {
+    "background": "#FFFFFF",
+    "border": "1px solid #DCE6F1",
+    "radius_px": 8,
+    "shadow": "subtle elevation (0 1px 3px rgba(11, 37, 69, 0.06))",
+    "spacing_gap_px": 12
+  },
+  "kpi_styling": {
+    "left_accent": "4-5px solid #1769C2",
+    "title_policy": "Business-friendly full title (never raw technical field names like TransactionCurrency or truncated ellipses)",
+    "unit_and_currency": "Displayed separately from title (right side of top row or subtitle)",
+    "value_row": "Large tabular numeric value left + compact angular straight-segment trend sparkline with directional arrowhead right when historical periods exist",
+    "comparison_row": "Previous-period/context left + explicit signed variance (+ / -, pp for percentage points) right",
+    "semantic_color_rule": "Color sparkline, arrow, and variance by business favorability (e.g., higher returns/discounts = negative red), never blindly by mathematical sign",
+    "data_honesty": "Never invent PY values, targets, or growth percentages if not supported by model metadata and period coverage"
+  },
+  "chart_styling": {
+    "title_color": "#1769C2 (Royal Blue — never black)",
+    "legends": "Always visible on multi-series or categorical charts; compact horizontal top or right-side for donuts",
+    "donut_rule": "Max 1 donut per measure, reserved for low-cardinality proportional composition; centered total value + 'Total' label",
+    "unit_compatibility": "Never plot incompatible units (currency vs quantity or %) on a single shared axis; use combination_column_line (dual axis) or separate charts",
+    "comparison_distinction": "Visually distinguish Actual/CY, PY, and Target using consistent series colors",
+    "unsupported_types_ban": "Strictly native SAC-supported widgets only (no radar, sankey, treemap, sunburst, or custom SVG charts)"
+  },
+  "filter_styling": {
+    "panel_background": "#EAF3FC (consistent across all views)",
+    "control_background": "#FFFFFF with #DCE6F1 border, #1769C2 hover/focus border and focus ring",
+    "selection_rule": "Expose ONLY relevant, populated, unique CDS dimensions (no N/A placeholders, no duplicate time fields)",
+    "layout_rule": "Balanced horizontal grid matched to actual selected filter count (e.g., 4 -> 1x4, 6 -> 2x3, 8 -> 2x4)"
+  },
+  "table_styling": {
+    "fit_to_container": "Fixed layout fitting 100% width with zero unnecessary horizontal scrolling",
+    "headers": "Wrapped readable business headers, pinned Total/Summary row where additive",
+    "use_cases": "Reconciliation by document status, detailed line-item audit, scorecards, exception/watch lists",
+    "conditional_formatting": "Apply subtle positive/negative/warning tinting to margins, attainment, and variances"
+  },
+  "layout_principles": [
+    "Asymmetric importance-based 12-column grid (avoid making every row 6+6 or forcing a fixed 3-column template)",
+    "Lead row pairs primary trend/variance anchor with complementary matrix or cumulative view (e.g., 7+5 or 8+4)",
+    "Supporting row groups 2-3 compact breakdown visuals (e.g., 4+4+4 or 6+6) only when distinct business questions exist",
+    "Operational/audit views give generous width (7-12 cols) to reconciliation tables and detailed item grids",
+    "Every visualization must earn its space by answering a distinct analytical question"
+  ],
+  "analytical_storytelling_guidelines": [
+    {
+      "pattern": "Time & Seasonality",
+      "preferred_widgets": ["bar_column", "line", "combination_column_line", "heat_map"],
+      "guidance": "Use column/combo charts for periodic volume/value trends and line/area for cumulative progression; heatmaps for Period x Category seasonality when 2 dimensions exist."
+    },
+    {
+      "pattern": "Ranking & Contribution",
+      "preferred_widgets": ["bar_column", "stacked_bar_column", "donut"],
+      "guidance": "Rank top organizations, customers, or products with horizontal bars; reserve a single donut for low-cardinality channel/category share."
+    },
+    {
+      "pattern": "Profitability & Variance Drivers",
+      "preferred_widgets": ["waterfall", "heat_map", "combination_column_line"],
+      "guidance": "Use waterfall only when bridge/component measures exist; use 2D heatmaps (Row x Column dimension) to expose margin/rate hotspots."
+    },
+    {
+      "pattern": "Reconciliation & Line-Item Detail",
+      "preferred_widgets": ["reconciliation_table", "scorecard", "table"],
+      "guidance": "For billing, document, or audit-heavy CDS models, elevate status reconciliation and searchable item detail tables to first-class layout positions."
+    },
+    {
+      "pattern": "KPI Framework Hygiene",
+      "preferred_widgets": ["kpi"],
+      "guidance": "Select only measures genuinely supported by the model (Revenue/Value, Volume with UoM, Profitability if cost exists, Counts with distinct IDs, Operational cycle if duration exists). Document unavailable opportunities (e.g., missing PY or Target) honestly in unused_opportunities."
+    }
+  ],
+  "interaction_principles": [
+    "Cross-filtering / linked analysis across KPIs, charts, and tables via shared dimensions",
+    "Drill-down friendly hierarchy paths (e.g., Year -> Quarter -> Month, Region -> Country, Category -> Material)",
+    "Preserve active filter context across views and export Blueprint JSON / CSV cleanly",
+    "Clearly label data lineage (actual/reference vs exploratory) and maintain zero raw row transmission to LLM"
+  ]
+}

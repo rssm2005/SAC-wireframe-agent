@@ -1,0 +1,323 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="4.0"
+           xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx"
+           xmlns:sap="http://www.sap.com/Protocols/SAPData">
+  <edmx:DataServices>
+    <Schema Namespace="Datasphere.Demo.SalesOrders" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+
+      <!-- Primary Analytical Model Fact Entity -->
+      <EntityType Name="AM_SalesOrdersType">
+        <Key>
+          <PropertyRef Name="SalesOrder"/>
+          <PropertyRef Name="SalesOrderItem"/>
+        </Key>
+
+        <!-- Document / Identifier Dimensions -->
+        <Property Name="SalesOrder" Type="Edm.String" MaxLength="10" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="SalesOrderItem" Type="Edm.String" MaxLength="6" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="OrderStatus" Type="Edm.String" MaxLength="20" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="PaymentTermsDays" Type="Edm.Int32" Nullable="true" sap:aggregation-role="dimension"/>
+
+        <!-- Time Dimensions -->
+        <Property Name="OrderDate" Type="Edm.Date" Nullable="false" sap:semantics="date" sap:aggregation-role="dimension"/>
+        <Property Name="OrderYearMonth" Type="Edm.String" MaxLength="7" Nullable="false" sap:semantics="yearmonth" sap:aggregation-role="dimension"/>
+        <Property Name="FiscalQuarter" Type="Edm.String" MaxLength="7" Nullable="false" sap:aggregation-role="dimension"/>
+
+        <!-- Geography Dimensions -->
+        <Property Name="Country" Type="Edm.String" MaxLength="3" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="SalesRegion" Type="Edm.String" MaxLength="20" Nullable="false" sap:aggregation-role="dimension"/>
+
+        <!-- Organization Dimensions -->
+        <Property Name="SalesOrganization" Type="Edm.String" MaxLength="4" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="DistributionChannel" Type="Edm.String" MaxLength="2" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CompanyCode" Type="Edm.String" MaxLength="4" Nullable="false" sap:aggregation-role="dimension"/>
+
+        <!-- Product & Partner Dimensions -->
+        <Property Name="ProductID" Type="Edm.String" MaxLength="18" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="ProductCategory" Type="Edm.String" MaxLength="40" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CustomerID" Type="Edm.String" MaxLength="10" Nullable="false" sap:aggregation-role="dimension"/>
+        <Property Name="CustomerSegment" Type="Edm.String" MaxLength="30" Nullable="false" sap:aggregation-role="dimension"/>
+
+        <!-- Unit & Currency Descriptor Fields -->
+        <Property Name="TransactionCurrency" Type="Edm.String" MaxLength="3" Nullable="false" sap:semantics="currency-code"/>
+        <Property Name="SalesUnit" Type="Edm.String" MaxLength="3" Nullable="false" sap:semantics="unit-of-measure"/>
+
+        <!-- Additive Currency & Quantity Measures -->
+        <Property Name="NetOrderValue" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount"/>
+        <Property Name="GrossOrderValue" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount"/>
+        <Property Name="DiscountAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount"/>
+        <Property Name="CostAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount"/>
+        <Property Name="TaxAmount" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" sap:aggregation-role="measure" sap:semantics="amount"/>
+        <Property Name="OrderQuantity" Type="Edm.Decimal" Precision="13" Scale="3" Nullable="false" sap:aggregation-role="measure" sap:semantics="quantity"/>
+
+        <!-- Semi-Additive Snapshot Measure -->
+        <Property Name="OpenBacklogValue" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="true" sap:aggregation-role="measure" sap:semantics="amount"/>
+
+        <!-- Non-Additive Derived / Average / Distinct Count Measures -->
+        <Property Name="DiscountRatePct" Type="Edm.Decimal" Precision="5" Scale="2" Nullable="true" sap:aggregation-role="measure" sap:unit="%"/>
+        <Property Name="FulfillmentCycleDays" Type="Edm.Decimal" Precision="7" Scale="1" Nullable="true" sap:aggregation-role="measure" sap:unit="DAY"/>
+        <Property Name="SalesOrderCount" Type="Edm.Int32" Nullable="false" sap:aggregation-role="measure"/>
+
+        <!-- Hidden Internal Helper Measure (must not be recommended as a KPI) -->
+        <Property Name="NetOrderValue_M_base" Type="Edm.Decimal" Precision="15" Scale="2" Nullable="true" sap:aggregation-role="measure" sap:visible="false"/>
+
+        <!-- Relationships to Master Data Dimension Views -->
+        <NavigationProperty Name="to_Customer" Type="Datasphere.Demo.SalesOrders.Dim_Customer">
+          <ReferentialConstraint Property="CustomerID" ReferencedProperty="CustomerID"/>
+          <Annotation Term="Common.Label" String="Customer Master Data"/>
+        </NavigationProperty>
+        <NavigationProperty Name="to_Product" Type="Datasphere.Demo.SalesOrders.Dim_Product">
+          <ReferentialConstraint Property="ProductID" ReferencedProperty="ProductID"/>
+          <Annotation Term="Common.Label" String="Product Master Data"/>
+        </NavigationProperty>
+        <NavigationProperty Name="to_Country" Type="Datasphere.Demo.SalesOrders.Dim_Country">
+          <ReferentialConstraint Property="Country" ReferencedProperty="CountryCode"/>
+          <Annotation Term="Common.Label" String="Country Reference Dimension"/>
+        </NavigationProperty>
+        <NavigationProperty Name="to_SalesOrganization" Type="Datasphere.Demo.SalesOrders.Dim_SalesOrganization">
+          <ReferentialConstraint Property="SalesOrganization" ReferencedProperty="SalesOrganization"/>
+          <Annotation Term="Common.Label" String="Sales Organization Master"/>
+        </NavigationProperty>
+      </EntityType>
+
+      <!-- Associated Master Data Dimension Views -->
+      <EntityType Name="Dim_Customer">
+        <Key><PropertyRef Name="CustomerID"/></Key>
+        <Property Name="CustomerID" Type="Edm.String" MaxLength="10" Nullable="false"/>
+        <Property Name="CustomerName" Type="Edm.String" MaxLength="80"/>
+        <Property Name="CustomerSegment" Type="Edm.String" MaxLength="30"/>
+      </EntityType>
+
+      <EntityType Name="Dim_Product">
+        <Key><PropertyRef Name="ProductID"/></Key>
+        <Property Name="ProductID" Type="Edm.String" MaxLength="18" Nullable="false"/>
+        <Property Name="ProductName" Type="Edm.String" MaxLength="80"/>
+        <Property Name="ProductCategory" Type="Edm.String" MaxLength="40"/>
+      </EntityType>
+
+      <EntityType Name="Dim_Country">
+        <Key><PropertyRef Name="CountryCode"/></Key>
+        <Property Name="CountryCode" Type="Edm.String" MaxLength="3" Nullable="false"/>
+        <Property Name="CountryName" Type="Edm.String" MaxLength="60"/>
+      </EntityType>
+
+      <EntityType Name="Dim_SalesOrganization">
+        <Key><PropertyRef Name="SalesOrganization"/></Key>
+        <Property Name="SalesOrganization" Type="Edm.String" MaxLength="4" Nullable="false"/>
+        <Property Name="SalesOrgName" Type="Edm.String" MaxLength="60"/>
+        <Property Name="CompanyCode" Type="Edm.String" MaxLength="4"/>
+      </EntityType>
+
+      <EntityContainer Name="Container">
+        <EntitySet Name="SALES_ORDERS_AM" EntityType="Datasphere.Demo.SalesOrders.AM_SalesOrdersType"/>
+        <EntitySet Name="Dim_Customer" EntityType="Datasphere.Demo.SalesOrders.Dim_Customer"/>
+        <EntitySet Name="Dim_Product" EntityType="Datasphere.Demo.SalesOrders.Dim_Product"/>
+        <EntitySet Name="Dim_Country" EntityType="Datasphere.Demo.SalesOrders.Dim_Country"/>
+        <EntitySet Name="Dim_SalesOrganization" EntityType="Datasphere.Demo.SalesOrders.Dim_SalesOrganization"/>
+      </EntityContainer>
+
+      <!-- Entity-Level Analytical Model Annotations -->
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType">
+        <Annotation Term="Analytics.dataCategory" String="FACT"/>
+        <Annotation Term="Datasphere.SpaceID" String="DSP_SALES_DEMO"/>
+        <Annotation Term="Common.Label" String="Sales Orders Analytical Model"/>
+        <Annotation Term="Core.Description" String="Sample SAP Datasphere Analytical Model covering global sales order items, revenue, discounts, fulfillment lead times, and open backlog snapshots."/>
+      </Annotations>
+
+      <!-- Field-Level Semantic Annotations -->
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/SalesOrder">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.Label" String="Sales Order"/>
+        <Annotation Term="Common.QuickInfo" String="Unique sales order document number."/>
+        <Annotation Term="Common.SemanticObject" String="SalesOrder"/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/SalesOrderItem">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.Label" String="Order Item"/>
+        <Annotation Term="Common.QuickInfo" String="Sequential item number within the sales order document."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/OrderStatus">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.Label" String="Order Status"/>
+        <Annotation Term="Common.QuickInfo" String="Current fulfillment lifecycle status (Open, In Fulfillment, Delivered, Invoiced, Cancelled)."/>
+        <Annotation Term="Common.ValueListWithFixedValues" Bool="true"/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/PaymentTermsDays">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/NONE"/>
+        <Annotation Term="Common.Label" String="Payment Terms (Days)"/>
+        <Annotation Term="Common.QuickInfo" String="Contractual net payment term duration attribute; not aggregatable as a measure."/>
+      </Annotations>
+
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/OrderDate">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsCalendarDate" Bool="true"/>
+        <Annotation Term="Common.Label" String="Order Date"/>
+        <Annotation Term="Common.QuickInfo" String="Calendar date on which the sales order was created."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/OrderYearMonth">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsCalendarYearMonth" Bool="true"/>
+        <Annotation Term="Common.Label" String="Order Year-Month"/>
+        <Annotation Term="Common.QuickInfo" String="Calendar year and month (YYYY-MM) for monthly trend analysis."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/FiscalQuarter">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsFiscalQuarter" Bool="true"/>
+        <Annotation Term="Common.Label" String="Fiscal Quarter"/>
+        <Annotation Term="Common.QuickInfo" String="Fiscal quarter identifier (e.g., 2026-Q1) for quarterly reporting."/>
+      </Annotations>
+
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/Country">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Semantics.address.country" Bool="true"/>
+        <Annotation Term="Common.Label" String="Country"/>
+        <Annotation Term="Common.QuickInfo" String="ISO country code representing the customer ship-to market."/>
+        <Annotation Term="Common.SemanticObject" String="Country"/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/SalesRegion">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Semantics.address.region" Bool="true"/>
+        <Annotation Term="Common.Label" String="Sales Region"/>
+        <Annotation Term="Common.QuickInfo" String="Commercial geographic sales region (e.g., North America, EMEA, APAC)."/>
+      </Annotations>
+
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/SalesOrganization">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="SalesOrganization"/>
+        <Annotation Term="Common.Label" String="Sales Organization"/>
+        <Annotation Term="Common.QuickInfo" String="SAP organizational unit responsible for distributing goods and services."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/DistributionChannel">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="DistributionChannel"/>
+        <Annotation Term="Common.Label" String="Distribution Channel"/>
+        <Annotation Term="Common.QuickInfo" String="Channel through which products reach customers (e.g., Direct, Wholesale, E-Commerce)."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/CompanyCode">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="CompanyCode"/>
+        <Annotation Term="Common.Label" String="Company Code"/>
+        <Annotation Term="Common.QuickInfo" String="Smallest independent legal accounting entity in SAP."/>
+      </Annotations>
+
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/ProductID">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="Product"/>
+        <Annotation Term="Common.Label" String="Product"/>
+        <Annotation Term="Common.QuickInfo" String="Material or SKU identifier sold on the order line item."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/ProductCategory">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="ProductGroup"/>
+        <Annotation Term="Common.Label" String="Product Category"/>
+        <Annotation Term="Common.QuickInfo" String="Commercial product line grouping for portfolio performance comparison."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/CustomerID">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="Customer"/>
+        <Annotation Term="Common.Label" String="Customer"/>
+        <Annotation Term="Common.QuickInfo" String="Sold-to business partner account placing the sales order."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/CustomerSegment">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.SemanticObject" String="CustomerSegment"/>
+        <Annotation Term="Common.Label" String="Customer Segment"/>
+        <Annotation Term="Common.QuickInfo" String="Commercial tier of the customer account (Enterprise, Mid-Market, SMB)."/>
+      </Annotations>
+
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/TransactionCurrency">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsCurrency" Bool="true"/>
+        <Annotation Term="Common.Label" String="Transaction Currency"/>
+        <Annotation Term="Common.QuickInfo" String="ISO 4217 currency key for monetary measures."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/SalesUnit">
+        <Annotation Term="Analytics.Dimension" Bool="true"/>
+        <Annotation Term="Common.IsUnit" Bool="true"/>
+        <Annotation Term="Common.Label" String="Sales Unit"/>
+        <Annotation Term="Common.QuickInfo" String="Unit of measure for ordered product quantities."/>
+      </Annotations>
+
+      <!-- Measure Annotations -->
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/NetOrderValue">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Measures.ISOCurrency" Path="TransactionCurrency"/>
+        <Annotation Term="Common.Label" String="Net Order Value"/>
+        <Annotation Term="Common.QuickInfo" String="Total net value of the sales order item after discounts and before taxes."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/GrossOrderValue">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Measures.ISOCurrency" Path="TransactionCurrency"/>
+        <Annotation Term="Common.Label" String="Gross Order Value"/>
+        <Annotation Term="Common.QuickInfo" String="List value of ordered items prior to discounts and taxes."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/DiscountAmount">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Measures.ISOCurrency" Path="TransactionCurrency"/>
+        <Annotation Term="Common.Label" String="Discount Amount"/>
+        <Annotation Term="Common.QuickInfo" String="Monetary value of commercial discounts applied to the order item."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/CostAmount">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Measures.ISOCurrency" Path="TransactionCurrency"/>
+        <Annotation Term="Common.Label" String="Cost Amount"/>
+        <Annotation Term="Common.QuickInfo" String="Direct cost of goods sold associated with the sales order item."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/TaxAmount">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Measures.ISOCurrency" Path="TransactionCurrency"/>
+        <Annotation Term="Common.Label" String="Tax Amount"/>
+        <Annotation Term="Common.QuickInfo" String="Calculated transaction tax applicable to the order item."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/OrderQuantity">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/SUM"/>
+        <Annotation Term="Measures.Unit" Path="SalesUnit"/>
+        <Annotation Term="Common.Label" String="Order Quantity"/>
+        <Annotation Term="Common.QuickInfo" String="Quantity of units ordered on the sales order line item."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/OpenBacklogValue">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/LAST"/>
+        <Annotation Term="AnalyticsDetails.measureBehavior" String="SNAPSHOT"/>
+        <Annotation Term="Measures.ISOCurrency" Path="TransactionCurrency"/>
+        <Annotation Term="Common.Label" String="Open Backlog Value"/>
+        <Annotation Term="Common.QuickInfo" String="Period-end snapshot value of unfulfilled open sales orders; additive across entities but last-value across time."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/DiscountRatePct">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/FORMULA"/>
+        <Annotation Term="AnalyticsDetails.calculatedMeasure" Bool="true"/>
+        <Annotation Term="Measures.Unit" String="%"/>
+        <Annotation Term="Common.Label" String="Discount Rate (%)"/>
+        <Annotation Term="Common.QuickInfo" String="Calculated percentage ratio of discount amount to gross order value; must not be summed."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/FulfillmentCycleDays">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/AVG"/>
+        <Annotation Term="Measures.Unit" String="DAY"/>
+        <Annotation Term="Common.Label" String="Fulfillment Cycle (Days)"/>
+        <Annotation Term="Common.QuickInfo" String="Average elapsed calendar days from order creation to delivery completion."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/SalesOrderCount">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="Aggregation.default" EnumMember="Aggregation.defaultType/COUNT_DISTINCT"/>
+        <Annotation Term="Common.Label" String="Sales Order Count"/>
+        <Annotation Term="Common.QuickInfo" String="Distinct count of sales order documents; non-additive across multi-item rollups."/>
+      </Annotations>
+      <Annotations Target="Datasphere.Demo.SalesOrders.AM_SalesOrdersType/NetOrderValue_M_base">
+        <Annotation Term="Analytics.Measure" Bool="true"/>
+        <Annotation Term="UI.Hidden" Bool="true"/>
+        <Annotation Term="Common.Label" String="HIDDEN NetOrderValue base"/>
+        <Annotation Term="Common.QuickInfo" String="Internal SAP Datasphere helper measure excluded from analytical reporting."/>
+      </Annotations>
+
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>
