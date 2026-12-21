@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAP ADT CDS Metadata &amp; Data Preview</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #0b1324;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      font-weight: 600;
+    }
+    .search-bar {
+      display: flex;
+      gap: 8px;
+      flex: 1;
+      max-width: 520px;
+    }
+    input[type="text"], input[type="date"] {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    .search-bar input { flex: 1; }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #293548; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .breadcrumb a {
+      color: var(--accent);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .badge.success { background: rgba(34, 197, 94, 0.15); color: var(--success); border-color: rgba(34, 197, 94, 0.35); }
+    .badge.warn { background: rgba(245, 158, 11, 0.15); color: var(--warn); border-color: rgba(245, 158, 11, 0.35); }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .kv-item {
+      background: var(--surface-alt);
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .kv-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kv-val { font-size: 0.92rem; margin-top: 2px; word-break: break-word; }
+    .source-link { color: var(--accent); cursor: pointer; text-decoration: underline; }
+    .alert {
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+      word-break: break-word;
+    }
+    .alert.error { background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .alert.warn { background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); color: #fcd34d; }
+    .param-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .param-field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    .param-field input { width: 100%; }
+    .url-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 6px;
+      color: var(--muted);
+      word-break: break-all;
+      margin-bottom: 12px;
+    }
+    .table-wrap { overflow-x: auto; max-height: 440px; border: 1px solid var(--border); border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: var(--surface-alt); color: var(--muted); position: sticky; top: 0; font-weight: 600; }
+    tr:hover td { background: rgba(56, 189, 248, 0.05); }
+    pre {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      max-height: 380px;
+      margin: 0;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SAP ADT CDS Metadata &amp; Data Preview</h1>
+      <div class="search-bar">
+        <input id="viewInput" type="text" placeholder="Enter CDS View name (e.g. I_SALESORDER)" />
+        <button id="loadBtn" onclick="loadView(document.getElementById('viewInput').value, true)">Inspect</button>
+      </div>
+    </header>
+
+    <div id="breadcrumb" class="breadcrumb hidden"></div>
+    <div id="errorBox" class="alert error hidden"></div>
+    <div id="warningsBox" class="alert warn hidden"></div>
+
+    <div id="content" class="hidden">
+      <!-- Overview -->
+      <section class="card">
+        <div class="card-header">
+          <div class="actions">
+            <h2 class="card-title" id="ovViewTitle">Overview</h2>
+            <span id="ovAnalyticalBadge" class="badge hidden">Analytical Query</span>
+          </div>
+          <div class="actions">
+            <button class="secondary" onclick="copyJson()">Copy JSON</button>
+            <button class="secondary" onclick="downloadJson()">Download JSON</button>
+          </div>
+        </div>
+        <div class="kv-grid" id="overviewGrid"></div>
+      </section>
+
+      <!-- Sample Data -->
+      <section class="card">
+        <div class="card-header">
+          <div class="actions">
+            <h2 class="card-title">Sample Data (First 20 Rows)</h2>
+            <span id="totalRowsBadge" class="badge success hidden"></span>
+          </div>
+          <div class="actions">
+            <button id="fetchDataBtn" onclick="fetchSampleData()">Fetch 20 rows</button>
+            <button id="downloadCsvBtn" class="secondary" onclick="downloadCsv()" disabled>Download CSV</button>
+          </div>
+        </div>
+        <div id="paramInputs" class="param-grid hidden"></div>
+        <div id="dataUrlBox" class="url-box hidden"></div>
+        <div id="dataErrorBox" class="alert error hidden"></div>
+        <div id="dataTableWrap" class="table-wrap hidden">
+          <table id="dataTable"></table>
+        </div>
+      </section>
+
+      <!-- Metadata Sections -->
+      <section class="card" id="secParameters"></section>
+      <section class="card" id="secFilters"></section>
+      <section class="card" id="secDimensions"></section>
+      <section class="card" id="secMeasures"></section>
+      <section class="card" id="secKpis"></section>
+      <section class="card" id="secHidden"></section>
+
+      <section class="card">
+        <div class="card-header"><h2 class="card-title">Raw View Annotations</h2></div>
+        <pre id="rawAnnotationsPre"></pre>
+      </section>
+
+      <section class="card">
+        <div class="card-header"><h2 class="card-title">Raw CDS Source</h2></div>
+        <pre id="rawCdsPre">Loading...</pre>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    let currentMeta = null;
+    let currentData = null;
+    let viewChain = [];
+
+    async function safeFetchJson(url) {
+      const resp = await fetch(url);
+      const text = await resp.text();
+      let payload;
+      try {
+        payload = text ? JSON.parse(text) : {};
+      } catch (e) {
+        throw new Error(`HTTP ${resp.status}: ${text.slice(0, 400) || "Non-JSON response"}`);
+      }
+      if (!resp.ok) {
+        const msg = payload.detail || `HTTP ${resp.status}`;
+        const full = payload.url ? `${msg} (URL: ${payload.url})` : msg;
+        throw new Error(full);
+      }
+      return payload;
+    }
+
+    function escapeHtml(v) {
+      if (v === null || v === undefined) return "";
+      return String(v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderBreadcrumb() {
+      const el = document.getElementById("breadcrumb");
+      if (!viewChain.length) {
+        el.classList.add("hidden");
+        return;
+      }
+      el.classList.remove("hidden");
+      el.innerHTML = "Source Chain: " + viewChain.map((v, idx) => {
+        if (idx === viewChain.length - 1) {
+          return `<strong>${escapeHtml(v)}</strong>`;
+        }
+        return `<a onclick="jumpToChain(${idx})">${escapeHtml(v)}</a> &rsaquo;`;
+      }).join(" ");
+    }
+
+    function jumpToChain(idx) {
+      const target = viewChain[idx];
+      viewChain = viewChain.slice(0, idx + 1);
+      loadView(target, false);
+    }
+
+    function drillSourceView(sourceView) {
+      if (!sourceView) return;
+      if (viewChain.length >= 3) {
+        viewChain = [...viewChain.slice(1), sourceView];
+      } else {
+        viewChain.push(sourceView);
+      }
+      loadView(sourceView, false);
+    }
+
+    async function loadView(rawName, resetChain) {
+      const name = (rawName || "").trim();
+      if (!name) return;
+      document.getElementById("viewInput").value = name;
+      if (resetChain) {
+        viewChain = [name.toUpperCase()];
+      } else if (!viewChain.length) {
+        viewChain = [name.toUpperCase()];
+      }
+      renderBreadcrumb();
+
+      const errBox = document.getElementById("errorBox");
+      const warnBox = document.getElementById("warningsBox");
+      errBox.classList.add("hidden");
+      warnBox.classList.add("hidden");
+      document.getElementById("dataTableWrap").classList.add("hidden");
+      document.getElementById("dataUrlBox").classList.add("hidden");
+      document.getElementById("dataErrorBox").classList.add("hidden");
+      document.getElementById("totalRowsBadge").classList.add("hidden");
+      document.getElementById("downloadCsvBtn").disabled = true;
+      currentData = null;
+
+      try {
+        const meta = await safeFetchJson(`/api/metadata/${encodeURIComponent(name)}`);
+        currentMeta = meta;
+        document.getElementById("content").classList.remove("hidden");
+        renderOverview(meta);
+        renderParamInputs(meta.parameters || []);
+        renderSection("secParameters", "Parameters", meta.parameters, ["name", "type", "systemField", "label"]);
+        renderSection("secFilters", "Filters / Prompts", meta.filters, ["name", "label", "selectionType", "multipleSelections", "mandatory"]);
+        renderSection("secDimensions", "Dimensions", meta.dimensions, ["name", "label", "key", "axis", "display", "expression"]);
+        renderSection("secMeasures", "Measures", meta.measures, ["name", "label", "aggregation", "currencyCode", "unitOfMeasure", "expression"]);
+        renderSection("secKpis", "Calculated KPIs", meta.calculatedKpis, ["name", "label", "formula", "decimals"]);
+        renderSection("secHidden", "Hidden Elements", meta.hiddenElements, ["name", "label", "expression"]);
+        document.getElementById("rawAnnotationsPre").textContent = JSON.stringify(meta.viewAnnotations || {}, null, 2);
+
+        if (meta.warnings && meta.warnings.length) {
+          warnBox.textContent = "Parser warnings: " + meta.warnings.join(" | ");
+          warnBox.classList.remove("hidden");
+        }
+
+        // Load raw CDS source
+        const rawResp = await fetch(`/api/raw-cds/${encodeURIComponent(name)}`);
+        document.getElementById("rawCdsPre").textContent = await rawResp.text();
+      } catch (err) {
+        document.getElementById("content").classList.add("hidden");
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      }
+    }
+
+    function renderOverview(meta) {
+      document.getElementById("ovViewTitle").textContent = meta.view || meta.modelName || "Overview";
+      const badge = document.getElementById("ovAnalyticalBadge");
+      if (meta.isAnalyticalQuery) badge.classList.remove("hidden");
+      else badge.classList.add("hidden");
+
+      const props = meta.adtProperties || {};
+      const canDrill = meta.sourceView && viewChain.length < 3;
+      const sourceHtml = meta.sourceView
+        ? (canDrill
+            ? `<span class="source-link" onclick="drillSourceView('${escapeHtml(meta.sourceView)}')">${escapeHtml(meta.sourceView)}</span>`
+            : escapeHtml(meta.sourceView))
+        : "-";
+
+      const items = [
+        ["View", escapeHtml(meta.view || "-")],
+        ["Label", escapeHtml(meta.label || "-")],
+        ["Source View", sourceHtml],
+        ["Package", escapeHtml(props.package || "-")],
+        ["Responsible", escapeHtml(props.responsible || "-")],
+        ["Changed On", escapeHtml(props.changedOn || "-")],
+        ["DDL URL", escapeHtml(meta.ddlUrl || "-")],
+      ];
+      document.getElementById("overviewGrid").innerHTML = items.map(([k, v]) => `
+        <div class="kv-item">
+          <div class="kv-label">${k}</div>
+          <div class="kv-val">${v}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderParamInputs(params) {
+      const container = document.getElementById("paramInputs");
+      if (!params.length) {
+        container.classList.add("hidden");
+        container.innerHTML = "";
+        return;
+      }
+      container.classList.remove("hidden");
+      container.innerHTML = params.map(p => {
+        const t = (p.type || "").toLowerCase();
+        const isDate = t.includes("dats") || t.includes("date");
+        const inputType = isDate ? "date" : "text";
+        const defVal = p.defaultValue ? String(p.defaultValue).replace(/^'|'$/g, "") : "";
+        return `
+          <div class="param-field">
+            <label for="param_${escapeHtml(p.name)}">${escapeHtml(p.label || p.name)} (${escapeHtml(p.name)}: ${escapeHtml(p.type || "")})</label>
+            <input id="param_${escapeHtml(p.name)}" data-param="${escapeHtml(p.name)}" type="${inputType}" value="${escapeHtml(defVal)}" placeholder="${escapeHtml(p.systemField || "")}" />
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderSection(elId, title, rows, cols) {
+      const el = document.getElementById(elId);
+      const list = rows || [];
+      let html = `<div class="card-header"><h2 class="card-title">${escapeHtml(title)} <span class="badge">${list.length}</span></h2></div>`;
+      if (!list.length) {
+        html += `<div style="color: var(--muted); font-size: 0.9rem;">None</div>`;
+        el.innerHTML = html;
+        return;
+      }
+      html += `<div class="table-wrap"><table><thead><tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>`;
+      html += list.map(r => `<tr>${cols.map(c => {
+        const val = r[c];
+        const disp = (val !== null && typeof val === "object") ? JSON.stringify(val) : (val ?? "");
+        return `<td>${escapeHtml(disp)}</td>`;
+      }).join("")}</tr>`).join("");
+      html += `</tbody></table></div>`;
+      el.innerHTML = html;
+    }
+
+    async function fetchSampleData() {
+      if (!currentMeta) return;
+      const model = currentMeta.view || currentMeta.modelName;
+      const dataErr = document.getElementById("dataErrorBox");
+      dataErr.classList.add("hidden");
+
+      const paramObj = {};
+      document.querySelectorAll("#paramInputs input[data-param]").forEach(inp => {
+        if (inp.value && inp.value.trim() !== "") {
+          paramObj[inp.dataset.param] = inp.value.trim();
+        }
+      });
+
+      const qs = new URLSearchParams({ top: "20" });
+      if (Object.keys(paramObj).length) {
+        qs.set("params", JSON.stringify(paramObj));
+      }
+
+      try {
+        const data = await safeFetchJson(`/api/data/${encodeURIComponent(model)}?${qs.toString()}`);
+        currentData = data;
+        const urlBox = document.getElementById("dataUrlBox");
+        urlBox.textContent = `ADT URL: ${data.url || ""}`;
+        urlBox.classList.remove("hidden");
+
+        const badge = document.getElementById("totalRowsBadge");
+        badge.textContent = `${data.rowCount} / ${data.totalRows} total rows`;
+        badge.classList.remove("hidden");
+
+        const cols = (data.columns || []).map(c => c.name);
+        const tbl = document.getElementById("dataTable");
+        tbl.innerHTML = `
+          <thead><tr>${(data.columns || []).map(c => `<th title="${escapeHtml(c.type || "")}">${escapeHtml(c.description || c.name)}<br><small style="color:var(--muted)">${escapeHtml(c.name)}</small></th>`).join("")}</tr></thead>
+          <tbody>${(data.rows || []).map(r => `<tr>${cols.map(c => `<td>${escapeHtml(r[c] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody>
+        `;
+        document.getElementById("dataTableWrap").classList.remove("hidden");
+        document.getElementById("downloadCsvBtn").disabled = !(data.rows && data.rows.length);
+      } catch (err) {
+        dataErr.textContent = err.message;
+        dataErr.classList.remove("hidden");
+      }
+    }
+
+    function copyJson() {
+      if (!currentMeta) return;
+      navigator.clipboard.writeText(JSON.stringify(currentMeta, null, 2));
+    }
+
+    function downloadJson() {
+      if (!currentMeta) return;
+      const blob = new Blob([JSON.stringify(currentMeta, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${currentMeta.view || "cds_metadata"}.json`;
+      a.click();
+    }
+
+    function downloadCsv() {
+      if (!currentData || !currentData.rows || !currentData.rows.length) return;
+      const cols = (currentData.columns || []).map(c => c.name);
+      const escCsv = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const lines = [
+        cols.map(escCsv).join(","),
+        ...currentData.rows.map(r => cols.map(c => escCsv(r[c])).join(","))
+      ];
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${currentData.modelName || "cds_data"}_top20.csv`;
+      a.click();
+    }
+
+    document.getElementById("viewInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") loadView(e.target.value, true);
+    });
+  </script>
+</body>
+</html>

@@ -20,8 +20,8 @@ from pydantic import BaseModel, Field
 import config
 from adapters.base import ExtractedModelMetadata, MetadataAdapter, ModelRelationship, ModelSummary, RawFieldMetadata
 from adapters.datasphere_sample_adapter import DatasphereSampleAdapter
-from cds_connector.client import sap_cds_client
-from cds_connector.edmx_parser import list_entity_sets, parse_model_metadata
+from app.adt_client import SAPADTError, sap_adt_client
+from app.cds_parser import parse_cds_ddl
 
 
 CDS_SAMPLE_DIR = Path(__file__).resolve().parent.parent / "sample_models" / "cds"
@@ -70,35 +70,32 @@ class CDSConsumptionViewAdapter(MetadataAdapter):
 
     @staticmethod
     def is_live_configured() -> bool:
-        has_sap = bool(
-            config.SAP_HOST
-            and config.SAP_SERVICE
-            and (config.SAP_BEARER_TOKEN or (config.SAP_USER and config.SAP_PASSWORD))
-        )
-        if has_sap:
+        has_host = bool(config.SAP_BASE_URL or config.SAP_HOST)
+        has_auth = bool(config.SAP_BEARER_TOKEN or (config.SAP_USER and config.SAP_PASSWORD))
+        if has_host and has_auth:
             return True
         if config.CDS_DATA_SOURCE != "live":
             return False
         has_base = bool(config.S4HANA_BASE_URL and "your-s4hana-host" not in str(config.S4HANA_BASE_URL))
-        has_auth = bool(
+        has_s4_auth = bool(
             (config.S4HANA_USERNAME and config.S4HANA_PASSWORD)
             or (config.S4HANA_OAUTH_TOKEN_URL and config.S4HANA_OAUTH_CLIENT_ID and config.S4HANA_OAUTH_CLIENT_SECRET)
         )
-        return has_base and has_auth
+        return has_base and has_s4_auth
 
     def get_connection_status(self) -> Dict[str, Any]:
         live = self.is_live_configured()
         return {
             "cds_data_source": "live" if live else config.CDS_DATA_SOURCE,
             "live_s4hana_configured": live,
-            "connection_mode": "live_s4hana_odata" if live else "not_configured",
-            "adt_source_enabled": bool(live and config.S4HANA_ADT_ENABLED),
+            "connection_mode": "live_s4hana_adt" if live else "not_configured",
+            "adt_source_enabled": live,
             "s4hana_client": config.SAP_CLIENT or config.S4HANA_CLIENT,
-            "catalog_service": config.SAP_SERVICE or config.S4HANA_CATALOG_SERVICE,
+            "catalog_service": "SAP ADT (/sap/bc/adt/ddic/ddl/sources)",
             "note": (
-                f"Connected to live SAP S/4HANA CDS OData service ({config.SAP_SERVICE})."
+                f"Connected to live SAP S/4HANA ADT ({config.SAP_BASE_URL or config.SAP_HOST})."
                 if live
-                else "SAP CDS connection is not configured in .env (SAP_HOST, SAP_SERVICE, SAP_USER, SAP_PASSWORD)."
+                else "SAP ADT connection is not configured in .env (SAP_HOST/SAP_BASE_URL, SAP_USER, SAP_PASSWORD)."
             ),
         }
 
@@ -234,78 +231,138 @@ class CDSConsumptionViewAdapter(MetadataAdapter):
             model_annotations=model_ann,
         )
 
+    def _adt_parsed_to_extracted(
+        self,
+        parsed: Dict[str, Any],
+        props: Optional[Dict[str, Optional[str]]] = None,
+        space_id: Optional[str] = None,
+    ) -> ExtractedModelMetadata:
+        """Convert app.cds_parser.parse_cds_ddl() output into ExtractedModelMetadata."""
+        view_name = (parsed.get("view") or "UNKNOWN_VIEW").strip().upper()
+        fields: List[RawFieldMetadata] = []
+        pos = 0
+
+        for d in parsed.get("dimensions", []):
+            ann: Dict[str, Any] = {
+                "Analytics.Dimension": True,
+                "Common.Label": d.get("label") or d["name"],
+            }
+            if d.get("axis"):
+                ann["AnalyticsDetails.query.axis"] = d["axis"]
+            if d.get("display"):
+                ann["AnalyticsDetails.query.display"] = d["display"]
+            low_name = d["name"].lower()
+            if "date" in low_name or "year" in low_name or "month" in low_name:
+                ann["Common.IsCalendarDate"] = True
+
+            fields.append(RawFieldMetadata(
+                technical_name=d["name"],
+                label=d.get("label") or d["name"],
+                data_type="string",
+                edm_type="Edm.String",
+                nullable=not bool(d.get("key")),
+                is_key=bool(d.get("key", False)),
+                aggregatable=False,
+                annotations=ann,
+                position=pos,
+                entity_set=view_name,
+            ))
+            pos += 1
+
+        for m in [*parsed.get("measures", []), *parsed.get("calculatedKpis", [])]:
+            ann = {
+                "Analytics.Measure": True,
+                "sap:aggregation-role": "measure",
+                "Common.Label": m.get("label") or m["name"],
+            }
+            if m.get("aggregation"):
+                ann["Aggregation.default"] = m["aggregation"]
+            if m.get("formula"):
+                ann["AnalyticsDetails.query.formula"] = m["formula"]
+
+            fields.append(RawFieldMetadata(
+                technical_name=m["name"],
+                label=m.get("label") or m["name"],
+                data_type="decimal",
+                edm_type="Edm.Decimal",
+                nullable=True,
+                is_key=bool(m.get("key", False)),
+                aggregatable=True,
+                currency_field=m.get("currencyCode"),
+                unit_field=m.get("unitOfMeasure"),
+                annotations=ann,
+                position=pos,
+                entity_set=view_name,
+            ))
+            pos += 1
+
+        props = props or {}
+        model_ann: Dict[str, Any] = {
+            "Analytics.query": bool(parsed.get("isAnalyticalQuery")),
+            "VDM.viewType": "CONSUMPTION",
+            "is_parameterized": bool(parsed.get("parameters")),
+            "parameters": parsed.get("parameters", []),
+            "required_filters": parsed.get("filters", []),
+            "sourceView": parsed.get("sourceView"),
+            "adtPackage": props.get("package"),
+        }
+
+        return ExtractedModelMetadata(
+            model_id=view_name,
+            space_id=space_id or f"SAP_{config.SAP_CLIENT or '100'}",
+            display_name=parsed.get("label") or props.get("description") or view_name,
+            description=props.get("description") or f"SAP S/4HANA CDS View ({view_name})",
+            source_type=self.source_type,
+            is_sample=False,
+            entity_name=view_name,
+            odata_version="ADT",
+            fields=fields,
+            relationships=[],
+            model_annotations=model_ann,
+        )
+
     async def list_views_live(
         self,
         search: Optional[str] = None,
         business_area: Optional[str] = None,
     ) -> List[CDSViewSummary]:
-        """Discover all exposed EntitySets from live SAP $metadata (no demo models)."""
-        xml_bytes = await sap_cds_client.get_metadata_xml()
-        entity_sets = list_entity_sets(xml_bytes)
+        """Discover CDS DDL views via live SAP ADT Repository Information System."""
+        query = search.strip() if (search and search.strip()) else "C_*"
+        hits = await sap_adt_client.search_cds_views(query=query, max_results=50)
         views: List[CDSViewSummary] = []
 
-        for es in entity_sets:
-            name = es["name"]
-            try:
-                parsed = parse_model_metadata(xml_bytes, name)
-                extracted = self._parsed_to_extracted(parsed)
-                meas_cnt = len(parsed.get("measures", []))
-                dim_cnt = len(parsed.get("dimensions", []))
-                time_cnt = sum(
-                    1 for f in extracted.fields
-                    if (f.annotations or {}).get("Common.IsCalendarDate")
-                )
-                caps = self._build_capabilities(extracted)
-                if parsed.get("is_parameterized"):
-                    caps.append("Parameterized Query")
-                rel_cnt = len(extracted.relationships)
-                disp = parsed.get("sap_label") or name
-            except Exception:
-                meas_cnt, dim_cnt, time_cnt, rel_cnt = 0, 0, 0, 0
-                caps = ["OData V2 EntitySet"]
-                disp = es.get("sap_label") or name
-
+        for item in hits:
+            name = item["name"]
+            pkg = item.get("package") or "SAP ADT"
             views.append(CDSViewSummary(
                 model_id=name,
                 cds_technical_name=name,
                 space_id=f"SAP_{config.SAP_CLIENT or '100'}",
-                display_name=disp,
-                description=f"Exposed SAP OData EntitySet ({es.get('entity_type', '')})",
+                display_name=item.get("description") or name,
+                description=f"SAP ADT CDS View ({pkg})",
                 source_type=self.source_type,
                 is_sample=False,
-                field_count=meas_cnt + dim_cnt,
-                relationship_count=rel_cnt,
-                business_area=config.SAP_SERVICE or "SAP S/4HANA Live",
+                field_count=0,
+                relationship_count=0,
+                business_area=pkg or "SAP S/4HANA ADT",
                 view_type="CONSUMPTION",
-                analytical_query=bool(es.get("is_aggregate")),
-                connection_mode="live_s4hana_odata",
-                analytical_capabilities=caps,
-                measures_count=meas_cnt,
-                dimensions_count=dim_cnt,
-                time_dimensions_count=time_cnt,
-                associations_count=rel_cnt,
+                analytical_query=name.startswith("C_"),
+                connection_mode="live_s4hana_adt",
+                analytical_capabilities=["SAP ADT DDL Source"],
             ))
 
         if business_area and business_area.lower() != "all":
             views = [v for v in views if v.business_area.lower() == business_area.lower()]
-
-        if search and search.strip():
-            q = search.strip().lower()
-            views = [
-                v for v in views
-                if q in v.cds_technical_name.lower()
-                or q in (v.display_name or "").lower()
-                or q in (v.description or "").lower()
-            ]
 
         return views
 
     async def extract_metadata_live(
         self, model_id: str, space_id: Optional[str] = None
     ) -> ExtractedModelMetadata:
-        xml_bytes = await sap_cds_client.get_metadata_xml()
-        parsed = parse_model_metadata(xml_bytes, model_id)
-        return self._parsed_to_extracted(parsed, space_id=space_id)
+        ddl_text, _ = await sap_adt_client.fetch_ddl_source(model_id)
+        props = await sap_adt_client.fetch_object_properties(model_id)
+        parsed = parse_cds_ddl(ddl_text)
+        return self._adt_parsed_to_extracted(parsed, props=props, space_id=space_id)
 
     def list_views(
         self,
@@ -480,17 +537,20 @@ class CDSMetadataExtractionService:
         self.adapter = adapter or CDSConsumptionViewAdapter()
 
     async def extract_package_live(self, model_id: str, space_id: Optional[str] = None) -> CDSExtractedPackage:
-        extracted = await self.adapter.extract_metadata_live(model_id=model_id, space_id=space_id)
+        ddl_text, _ = await sap_adt_client.fetch_ddl_source(model_id)
+        props = await sap_adt_client.fetch_object_properties(model_id)
+        parsed = parse_cds_ddl(ddl_text)
+        extracted = self.adapter._adt_parsed_to_extracted(parsed, props=props, space_id=space_id)
         return CDSExtractedPackage(
             metadata=extracted,
             cds_technical_name=extracted.model_id,
-            business_area=config.SAP_SERVICE or "SAP S/4HANA Live",
+            business_area=props.get("package") or "SAP S/4HANA ADT",
             view_type=str(extracted.model_annotations.get("VDM.viewType") or "CONSUMPTION"),
-            connection_mode="live_s4hana_odata",
+            connection_mode="live_s4hana_adt",
             analytical_capabilities=self.adapter._build_capabilities(extracted),
-            ddl_source_available=False,
-            ddl_source=None,
-            ddl_source_limitation="Retrieved via live SAP OData $metadata.",
+            ddl_source_available=True,
+            ddl_source=ddl_text,
+            ddl_source_limitation="Retrieved via live SAP ADT (/sap/bc/adt/ddic/ddl/sources).",
         )
 
     def extract_package(self, model_id: str, space_id: Optional[str] = None) -> CDSExtractedPackage:

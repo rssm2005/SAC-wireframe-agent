@@ -14,6 +14,14 @@ const MultiModelWorkspace = ({
   businessArea,
   onBusinessAreaChange,
   selectedModelIds = [],
+  preloadedModels = {},
+  activePreviewId = null,
+  activeSubTab = 'catalog',
+  onSetActiveSubTab,
+  onSetActivePreviewId,
+  onLoadMetadata,
+  onLoadPreview,
+  onUpdatePreloadParam,
   onAddModel,
   onRemoveModel,
   modelAnalyses = {},
@@ -33,6 +41,7 @@ const MultiModelWorkspace = ({
   const allReady = selectedModelIds.length > 0 && selectedModelIds.every((id) => Boolean(modelAnalyses[id]));
   const isLive = Boolean(status?.live_s4hana_configured);
   const inspectedAnalysis = inspectingId ? modelAnalyses[inspectingId] : null;
+  const activePreload = activePreviewId ? preloadedModels[activePreviewId] : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -80,7 +89,222 @@ const MultiModelWorkspace = ({
           </select>
         </div>
 
-        {/* Available CDS Catalog */}
+        {/* Sub-Tabs when inspecting Metadata or Preview */}
+        {activePreviewId && (
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '12px', borderBottom: '1px solid #E2ECF5', paddingBottom: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={activeSubTab === 'catalog' ? 'btn-generate' : 'sac-topn-btn'}
+              style={{ padding: '5px 12px', fontSize: '0.78rem' }}
+              onClick={() => onSetActiveSubTab && onSetActiveSubTab('catalog')}
+            >
+              Catalog Views
+            </button>
+            <button
+              type="button"
+              className={activeSubTab === 'metadata' ? 'btn-generate' : 'sac-topn-btn'}
+              style={{ padding: '5px 12px', fontSize: '0.78rem' }}
+              onClick={() => {
+                if (activePreload?.metadataLoaded) {
+                  onSetActiveSubTab && onSetActiveSubTab('metadata');
+                } else if (onLoadMetadata) {
+                  onLoadMetadata(activePreviewId);
+                }
+              }}
+            >
+              {activePreload?.metadataLoaded && <CheckCircle2 size={12} color={activeSubTab === 'metadata' ? '#fff' : '#13865C'} />}
+              {' '}Metadata: {activePreviewId}
+            </button>
+            <button
+              type="button"
+              className={activeSubTab === 'preview' ? 'btn-generate' : 'sac-topn-btn'}
+              style={{ padding: '5px 12px', fontSize: '0.78rem' }}
+              onClick={() => {
+                if (activePreload?.dataLoaded) {
+                  onSetActiveSubTab && onSetActiveSubTab('preview');
+                } else if (onLoadPreview) {
+                  onLoadPreview(activePreviewId);
+                }
+              }}
+            >
+              {activePreload?.dataLoaded && <CheckCircle2 size={12} color={activeSubTab === 'preview' ? '#fff' : '#13865C'} />}
+              {' '}Preview (20 Rows): {activePreviewId}
+            </button>
+            <button
+              type="button"
+              className="btn-toggle"
+              style={{ marginLeft: 'auto', padding: '5px 12px', fontSize: '0.78rem' }}
+              disabled={!activePreload?.ready || selectedModelIds.includes(activePreviewId)}
+              title={activePreload?.ready ? 'Add CDS Model' : 'Load both Metadata and Preview first'}
+              onClick={() => onAddModel(activePreviewId)}
+            >
+              <Plus size={13} /> {selectedModelIds.includes(activePreviewId) ? 'Added' : 'Add CDS'}
+            </button>
+          </div>
+        )}
+
+        {/* Sub-Tab: Metadata */}
+        {activePreviewId && activeSubTab === 'metadata' && activePreload && (
+          <div style={{ marginBottom: '12px' }}>
+            {activePreload.loadingMetadata && (
+              <div className="demo-loading-bar">
+                <Loader2 size={18} className="spin" color="#1769C2" />
+                <span>Loading CDS metadata for {activePreviewId}...</span>
+              </div>
+            )}
+            {activePreload.metadataError && (
+              <div className="error-banner" style={{ marginBottom: '10px' }}>
+                <span>{activePreload.metadataError}</span>
+              </div>
+            )}
+            {activePreload.metadata && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', fontSize: '0.78rem' }}>
+                  <span className="dim-chip">View: <strong>{activePreload.metadata.view || activePreviewId}</strong></span>
+                  <span className="dim-chip">Label: <strong>{activePreload.metadata.label || activePreviewId}</strong></span>
+                  <span className="dim-chip">Source: <strong>{activePreload.metadata.sourceView || '—'}</strong></span>
+                  <span className="dim-chip">Dimensions: <strong>{(activePreload.metadata.dimensions || []).length}</strong></span>
+                  <span className="dim-chip">Measures: <strong>{(activePreload.metadata.measures || []).length}</strong></span>
+                  <span className="dim-chip">Calculated KPIs: <strong>{(activePreload.metadata.calculatedKpis || []).length}</strong></span>
+                  <span className="dim-chip">Parameters: <strong>{(activePreload.metadata.parameters || []).length}</strong></span>
+                </div>
+                <div className="demo-table-wrap" style={{ maxHeight: '320px' }}>
+                  <table className="demo-table">
+                    <thead>
+                      <tr>
+                        <th>Element</th>
+                        <th>Label</th>
+                        <th>Role</th>
+                        <th>Key</th>
+                        <th>Details</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(activePreload.metadata.dimensions || []).map((d) => (
+                        <tr key={`d_${d.name}`}>
+                          <td><code>{d.name}</code></td>
+                          <td>{d.label || d.name}</td>
+                          <td>Dimension</td>
+                          <td>{d.key ? 'Yes' : 'No'}</td>
+                          <td>{d.axis || d.display || '—'}</td>
+                        </tr>
+                      ))}
+                      {(activePreload.metadata.measures || []).map((m) => (
+                        <tr key={`m_${m.name}`}>
+                          <td><code>{m.name}</code></td>
+                          <td>{m.label || m.name}</td>
+                          <td>Measure</td>
+                          <td>No</td>
+                          <td>{[m.aggregation, m.currencyCode, m.unitOfMeasure].filter(Boolean).join(' • ') || '—'}</td>
+                        </tr>
+                      ))}
+                      {(activePreload.metadata.calculatedKpis || []).map((k) => (
+                        <tr key={`k_${k.name}`}>
+                          <td><code>{k.name}</code></td>
+                          <td>{k.label || k.name}</td>
+                          <td>Calculated KPI</td>
+                          <td>No</td>
+                          <td><code>{k.formula}</code></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Sub-Tab: Preview (20 Original Rows) */}
+        {activePreviewId && activeSubTab === 'preview' && activePreload && (
+          <div style={{ marginBottom: '12px' }}>
+            {activePreload.loadingData && (
+              <div className="demo-loading-bar">
+                <Loader2 size={18} className="spin" color="#1769C2" />
+                <span>Loading first 20 original rows for {activePreviewId} from SAP ADT...</span>
+              </div>
+            )}
+            {activePreload.dataError && (
+              <div className="error-banner" style={{ marginBottom: '10px' }}>
+                <span>{activePreload.dataError}</span>
+              </div>
+            )}
+            {(activePreload.metadata?.parameters || []).length > 0 && (
+              <div style={{ padding: '10px 12px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2ECF5', marginBottom: '10px' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#163A5F', marginBottom: '8px' }}>
+                  CDS Input Parameters
+                </div>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                  {activePreload.metadata.parameters.map((p) => {
+                    const isDate = (p.type || '').toLowerCase().includes('dats') || (p.type || '').toLowerCase().includes('date');
+                    return (
+                      <div key={p.name} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <label style={{ fontSize: '0.72rem', color: '#475569' }}>
+                          {p.label || p.name} (<code>{p.name}</code>: {p.type})
+                        </label>
+                        <input
+                          type={isDate ? 'date' : 'text'}
+                          className="demo-search"
+                          style={{ width: '180px' }}
+                          value={(activePreload.paramValues || {})[p.name] || ''}
+                          placeholder={p.systemField || ''}
+                          onChange={(e) => onUpdatePreloadParam && onUpdatePreloadParam(activePreviewId, p.name, e.target.value)}
+                        />
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className="btn-toggle"
+                    disabled={activePreload.loadingData}
+                    onClick={() => onLoadPreview && onLoadPreview(activePreviewId, activePreload.paramValues || {})}
+                  >
+                    <Play size={14} /> Re-fetch 20 Rows
+                  </button>
+                </div>
+              </div>
+            )}
+            {activePreload.data && (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#163A5F' }}>
+                    Original SAP Rows ({activePreload.data.rowCount} / {activePreload.data.totalRows} total)
+                  </span>
+                  <code style={{ fontSize: '0.72rem', color: '#64748b', wordBreak: 'break-all' }}>{activePreload.data.url}</code>
+                </div>
+                {(activePreload.data.rows || []).length === 0 ? (
+                  <div style={{ fontSize: '0.82rem', color: '#64748b', padding: '8px 0' }}>
+                    0 rows returned by SAP ADT for this view.
+                  </div>
+                ) : (
+                  <div className="demo-table-wrap" style={{ maxHeight: '320px' }}>
+                    <table className="demo-table">
+                      <thead>
+                        <tr>
+                          {(activePreload.data.columns || []).map((c) => (
+                            <th key={c.name} title={c.type || ''}>{c.description || c.name}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {activePreload.data.rows.map((row, idx) => (
+                          <tr key={idx}>
+                            {(activePreload.data.columns || []).map((c) => (
+                              <td key={c.name}>{row[c.name] ?? ''}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Available CDS Catalog (shown when on catalog sub-tab or no preview open) */}
+        {(!activePreviewId || activeSubTab === 'catalog') && (
         <div className="model-selector-grid">
           {catalogViews.map((v) => {
             const isAdded = selectedModelIds.includes(v.cds_technical_name);
@@ -101,7 +325,9 @@ const MultiModelWorkspace = ({
                       <h4 style={{ margin: '3px 0', fontSize: '0.96rem', color: '#163A5F' }}>{v.display_name}</h4>
                       <code className="code-pill">{v.cds_technical_name}</code>
                     </div>
-                    {hasResult && <CheckCircle2 size={18} color="#13865C" title="Analyzed" />}
+                    {(hasResult || preloadedModels[v.cds_technical_name]?.ready) && (
+                      <CheckCircle2 size={18} color="#13865C" title={hasResult ? 'Analyzed' : 'Metadata & Preview loaded'} />
+                    )}
                     {isBusy && <Loader2 size={18} className="spin" color="#1769C2" />}
                   </div>
                   <p style={{ fontSize: '0.78rem', color: '#475569', margin: '8px 0' }}>{v.description}</p>
@@ -112,7 +338,7 @@ const MultiModelWorkspace = ({
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', paddingTop: '8px', borderTop: '1px solid #E2ECF5', gap: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', paddingTop: '8px', borderTop: '1px solid #E2ECF5', gap: '6px', flexWrap: 'wrap' }}>
                   {isAdded ? (
                     <>
                       <button
@@ -143,20 +369,51 @@ const MultiModelWorkspace = ({
                       )}
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      className="btn-toggle"
-                      style={{ width: '100%', justifyContent: 'center', padding: '5px 10px', fontSize: '0.78rem' }}
-                      onClick={() => onAddModel(v.cds_technical_name)}
-                    >
-                      <Plus size={14} /> Add CDS Model
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="sac-topn-btn"
+                        disabled={Boolean(preloadedModels[v.cds_technical_name]?.loadingMetadata)}
+                        onClick={() => onLoadMetadata && onLoadMetadata(v.cds_technical_name)}
+                      >
+                        {preloadedModels[v.cds_technical_name]?.loadingMetadata
+                          ? <Loader2 size={11} className="spin" />
+                          : preloadedModels[v.cds_technical_name]?.metadataLoaded
+                            ? <CheckCircle2 size={11} color="#13865C" />
+                            : <Layers size={11} />}
+                        {' '}Metadata
+                      </button>
+                      <button
+                        type="button"
+                        className="sac-topn-btn"
+                        disabled={Boolean(preloadedModels[v.cds_technical_name]?.loadingData)}
+                        onClick={() => onLoadPreview && onLoadPreview(v.cds_technical_name)}
+                      >
+                        {preloadedModels[v.cds_technical_name]?.loadingData
+                          ? <Loader2 size={11} className="spin" />
+                          : preloadedModels[v.cds_technical_name]?.dataLoaded
+                            ? <CheckCircle2 size={11} color="#13865C" />
+                            : <Eye size={11} />}
+                        {' '}Preview
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-toggle"
+                        style={{ flex: 1, justifyContent: 'center', padding: '5px 10px', fontSize: '0.78rem' }}
+                        disabled={!preloadedModels[v.cds_technical_name]?.ready}
+                        title={preloadedModels[v.cds_technical_name]?.ready ? 'Add CDS Model' : 'Load both Metadata and Preview first'}
+                        onClick={() => onAddModel(v.cds_technical_name)}
+                      >
+                        <Plus size={14} /> Add CDS
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
             );
           })}
         </div>
+        )}
 
         {/* Action Row */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', flexWrap: 'wrap', gap: '10px' }}>

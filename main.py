@@ -54,7 +54,8 @@ from utils.design import load_guidelines, style_for_chart, check_accessibility
 from agents.builder import build_widget_payload, build_story_payload
 from agents.drift import find_missing_fields, propose_repairs, triage, apply_repair
 from cds_connector.client import SAPODataError
-from cds_connector.router import fetch_odata_sample_data, router as cds_analytical_router
+from app.adt_client import SAPADTError, resolve_default_cds_params, sap_adt_client
+from app.router import router as adt_router
 
 app = FastAPI(
     title="Junior SAC Agent API",
@@ -76,12 +77,12 @@ console = Console()
 async def startup_event():
     console.print(Panel.fit("[bold green]Junior SAC Agent API Started[/bold green]\nReady to receive BDC metadata and generate SAC stories."))
 
-@app.get("/")
+@app.get("/health")
 def health_check():
     return {"status": "Agent is running and ready."}
 
 
-app.include_router(cds_analytical_router)
+app.include_router(adt_router)
 
 @app.post("/api/v1/recommend-charts")
 async def recommend_charts(req: RecommendChartsRequest):
@@ -327,7 +328,9 @@ async def cds_analyze_single_model(req: CDSAnalyzeModelRequest):
     policy = LlmDataSharingPolicy(**req.privacy_policy) if req.privacy_policy else LlmDataSharingPolicy()
 
     actual_rows, origin, is_live, fetch_note = await _retrieve_live_actuals(
-        classified.model_id, limit=req.actual_limit
+        classified.model_id,
+        limit=req.actual_limit,
+        parameters=pkg.metadata.model_annotations.get("parameters"),
     )
     privacy_report = cds_preview_service.apply_privacy_policy(actual_rows, classified, policy)
     synthetic_rows = cds_synth_generator.generate_from_actual(
@@ -499,7 +502,7 @@ sac_blueprint_generator = SACBlueprintGenerator()
 async def _extract_and_classify_cds(model_id: str, space_id: str | None = None):
     try:
         pkg = await cds_extractor.extract_package_live(model_id=model_id, space_id=space_id)
-    except SAPODataError as exc:
+    except (SAPADTError, SAPODataError) as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"CDS metadata extraction failed: {exc}")
@@ -507,21 +510,41 @@ async def _extract_and_classify_cds(model_id: str, space_id: str | None = None):
     return pkg, classified
 
 
-async def _retrieve_live_actuals(model_id: str, limit: int = 20):
-    """Fetch top N live rows from SAP OData for the given EntitySet."""
+async def _retrieve_live_actuals(model_id: str, limit: int = 20, parameters: list | None = None):
+    """Fetch top N live rows from SAP ADT DataPreview for the given CDS view."""
     try:
-        res = await fetch_odata_sample_data(model_name=model_id, top=limit)
+        param_dict, param_types = resolve_default_cds_params(parameters or [], {})
+        res = await sap_adt_client.fetch_data_preview(
+            view_name=model_id,
+            top=min(limit, 20),
+            params=param_dict or None,
+            param_types=param_types or None,
+        )
+        numeric_cols = {
+            c["name"]
+            for c in res.get("columns", [])
+            if (c.get("type") or "").upper() in {
+                "CURR", "QUAN", "DEC", "FLTP", "INT1", "INT2", "INT4", "INT8", "DECFLOAT16", "DECFLOAT34"
+            }
+        }
         rows = res.get("rows", [])
         for r in rows:
             if isinstance(r, dict):
+                for col in numeric_cols:
+                    val = r.get(col)
+                    if isinstance(val, str) and val.strip() != "":
+                        try:
+                            r[col] = float(val.strip())
+                        except ValueError:
+                            pass
                 r["__lineage"] = "actual"
-        return rows, "live_s4hana_odata", True, None
-    except SAPODataError as exc:
-        return [], "live_s4hana_odata_error", True, f"SAP OData fetch warning ({exc.status_code}): {exc.detail}"
+        return rows, "live_s4hana_adt", True, None
+    except (SAPADTError, SAPODataError) as exc:
+        return [], "live_s4hana_adt_error", True, f"SAP ADT fetch warning ({exc.status_code}): {exc.detail}"
     except HTTPException as exc:
-        return [], "live_s4hana_odata_error", True, f"SAP OData fetch warning: {exc.detail}"
+        return [], "live_s4hana_adt_error", True, f"SAP ADT fetch warning: {exc.detail}"
     except Exception as exc:
-        return [], "live_s4hana_odata_error", True, f"SAP OData fetch warning: {exc}"
+        return [], "live_s4hana_adt_error", True, f"SAP ADT fetch warning: {exc}"
 
 
 @app.get("/api/v1/cds/status")
@@ -545,7 +568,7 @@ async def cds_list_views(search: str | None = None, business_area: str | None = 
             "business_areas": areas,
             "connection_status": cds_adapter.get_connection_status(),
         }
-    except SAPODataError as exc:
+    except (SAPADTError, SAPODataError) as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"CDS view discovery failed: {exc}")
@@ -566,7 +589,9 @@ async def cds_extract_data(req: CDSDataExtractionRequest):
     policy = LlmDataSharingPolicy(**req.privacy_policy) if req.privacy_policy else LlmDataSharingPolicy()
 
     actual_rows, origin, is_live, fetch_note = await _retrieve_live_actuals(
-        classified.model_id, limit=req.actual_limit
+        classified.model_id,
+        limit=req.actual_limit,
+        parameters=pkg.metadata.model_annotations.get("parameters"),
     )
     privacy_report = cds_preview_service.apply_privacy_policy(actual_rows, classified, policy)
     synthetic_rows = cds_synth_generator.generate_from_actual(

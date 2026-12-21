@@ -30,6 +30,9 @@ const CDSWorkspace = ({ apiBase = '', onDashboardActiveChange }) => {
   const [businessArea, setBusinessArea] = useState('all');
 
   const [selectedModelIds, setSelectedModelIds] = useState([]);
+  const [preloadedModels, setPreloadedModels] = useState({});
+  const [activePreviewId, setActivePreviewId] = useState(null);
+  const [activeSubTab, setActiveSubTab] = useState('catalog'); // catalog | metadata | preview
   const [modelAnalyses, setModelAnalyses] = useState({});
   const [analyzingIds, setAnalyzingIds] = useState(new Set());
   const [relationships, setRelationships] = useState([]);
@@ -96,7 +99,130 @@ const CDSWorkspace = ({ apiBase = '', onDashboardActiveChange }) => {
     setMaxReachedStep((prev) => Math.max(prev, step));
   };
 
+  const handleLoadMetadata = async (rawModelId) => {
+    const modelId = (rawModelId || '').trim().toUpperCase();
+    if (!modelId) return;
+    setActivePreviewId(modelId);
+    setActiveSubTab('metadata');
+    setPreloadedModels((prev) => ({
+      ...prev,
+      [modelId]: {
+        ...(prev[modelId] || {}),
+        loadingMetadata: true,
+        metadataError: null,
+      },
+    }));
+    try {
+      const metaRes = await axios.get(`${apiBase}/api/metadata/${encodeURIComponent(modelId)}`);
+      const metadata = metaRes.data;
+      setPreloadedModels((prev) => {
+        const cur = prev[modelId] || {};
+        const ready = Boolean(metadata && cur.data && !cur.dataError);
+        return {
+          ...prev,
+          [modelId]: {
+            ...cur,
+            loadingMetadata: false,
+            metadata,
+            metadataLoaded: true,
+            metadataError: null,
+            ready,
+          },
+        };
+      });
+    } catch (mErr) {
+      const payload = mErr.response?.data;
+      const msg = payload?.detail
+        ? `${payload.detail}${payload.url ? ` (URL: ${payload.url})` : ''}`
+        : mErr.message;
+      setPreloadedModels((prev) => ({
+        ...prev,
+        [modelId]: {
+          ...(prev[modelId] || {}),
+          loadingMetadata: false,
+          metadataLoaded: false,
+          metadataError: msg,
+          ready: false,
+        },
+      }));
+    }
+  };
+
+  const handleLoadPreview = async (rawModelId, paramOverrides = null) => {
+    const modelId = (rawModelId || '').trim().toUpperCase();
+    if (!modelId) return;
+    setActivePreviewId(modelId);
+    setActiveSubTab('preview');
+    setPreloadedModels((prev) => ({
+      ...prev,
+      [modelId]: {
+        ...(prev[modelId] || {}),
+        loadingData: true,
+        dataError: null,
+      },
+    }));
+    try {
+      const existingParams = paramOverrides ?? (preloadedModels[modelId]?.paramValues || {});
+      const hasParams = Object.values(existingParams).some((v) => v !== null && String(v).trim() !== '');
+      const dataRes = await axios.get(`${apiBase}/api/data/${encodeURIComponent(modelId)}`, {
+        params: {
+          top: 20,
+          ...(hasParams ? { params: JSON.stringify(existingParams) } : {}),
+        },
+      });
+      const data = dataRes.data;
+      setPreloadedModels((prev) => {
+        const cur = prev[modelId] || {};
+        const ready = Boolean(cur.metadataLoaded && cur.metadata && data);
+        return {
+          ...prev,
+          [modelId]: {
+            ...cur,
+            loadingData: false,
+            data,
+            dataLoaded: true,
+            dataError: null,
+            paramValues: existingParams,
+            ready,
+          },
+        };
+      });
+    } catch (dErr) {
+      const payload = dErr.response?.data;
+      const msg = payload?.detail
+        ? `${payload.detail}${payload.url ? ` (URL: ${payload.url})` : ''}`
+        : dErr.message;
+      setPreloadedModels((prev) => ({
+        ...prev,
+        [modelId]: {
+          ...(prev[modelId] || {}),
+          loadingData: false,
+          dataLoaded: false,
+          dataError: msg,
+          ready: false,
+        },
+      }));
+    }
+  };
+
+  const handleUpdatePreloadParam = (modelId, paramName, value) => {
+    setPreloadedModels((prev) => {
+      const cur = prev[modelId] || {};
+      return {
+        ...prev,
+        [modelId]: {
+          ...cur,
+          paramValues: {
+            ...(cur.paramValues || {}),
+            [paramName]: value,
+          },
+        },
+      };
+    });
+  };
+
   const handleAddModel = (modelId) => {
+    if (!preloadedModels[modelId]?.ready) return;
     setSelectedModelIds((prev) => (prev.includes(modelId) ? prev : [...prev, modelId]));
   };
 
@@ -347,6 +473,14 @@ const CDSWorkspace = ({ apiBase = '', onDashboardActiveChange }) => {
             businessArea={businessArea}
             onBusinessAreaChange={setBusinessArea}
             selectedModelIds={selectedModelIds}
+            preloadedModels={preloadedModels}
+            activePreviewId={activePreviewId}
+            activeSubTab={activeSubTab}
+            onSetActiveSubTab={setActiveSubTab}
+            onSetActivePreviewId={setActivePreviewId}
+            onLoadMetadata={handleLoadMetadata}
+            onLoadPreview={handleLoadPreview}
+            onUpdatePreloadParam={handleUpdatePreloadParam}
             onAddModel={handleAddModel}
             onRemoveModel={handleRemoveModel}
             modelAnalyses={modelAnalyses}

@@ -109,7 +109,14 @@ const LLMBlueprintDashboard = ({
   const [inspectedComp, setInspectedComp] = useState(null);
 
   const primaryModelId = blueprint?.source_models?.[0] || '';
-  const primaryAnalysis = modelAnalyses[primaryModelId];
+  const primaryAnalysis = useMemo(() => {
+    if (!primaryModelId) return Object.values(modelAnalyses)[0];
+    if (modelAnalyses[primaryModelId]) return modelAnalyses[primaryModelId];
+    const matchedKey = Object.keys(modelAnalyses).find(
+      (k) => k.toLowerCase() === primaryModelId.toLowerCase(),
+    );
+    return matchedKey ? modelAnalyses[matchedKey] : Object.values(modelAnalyses)[0];
+  }, [modelAnalyses, primaryModelId]);
   const sem = useMemo(
     () => resolveModelSemantics(primaryAnalysis?.classified_model, { kpis: [] }),
     [primaryAnalysis],
