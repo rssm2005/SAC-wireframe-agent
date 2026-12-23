@@ -21,9 +21,7 @@ from pydantic import BaseModel, Field
 
 import config
 from adapters.s4hana_cds_adapter import CDSConsumptionViewAdapter
-from agents.cds_billing_mock_data import generate_billing_mock_records
 from agents.classifier import ClassifiedModel, DimensionCategory
-from agents.data_generator import generate_simulated_preview
 
 
 class LlmDataSharingPolicy(BaseModel):
@@ -86,16 +84,9 @@ class CDSDataPreviewService:
                 cleaned.append(row)
             return cleaned, "live_s4hana_odata", True
 
-        # Local CDS reference fallback when CDS_DATA_SOURCE=mock (never used in live mode!)
-        if classified_model.model_id == "C_BILLINGDOCUMENTITEMQRY":
-            mock_count = max(160, limit)
-            mock_rows = generate_billing_mock_records(count=mock_count, seed=seed)
-            return mock_rows, "synthetic_billing_demo", False
-
-        ref_rows = generate_simulated_preview(classified_model, num_rows=limit, seed=seed)
-        for r in ref_rows:
-            r["__lineage"] = "actual"
-        return ref_rows, "local_cds_reference", False
+        raise RuntimeError(
+            "Local mock/sample data is disabled. Use live SAP ADT retrieval via _retrieve_live_actuals."
+        )
 
     @staticmethod
     def _mask_token(val: Any, prefix: str) -> str:
@@ -180,12 +171,69 @@ class SyntheticBusinessDataGenerator:
 
         # Profile category distributions & correlation anchors from actual 20 records
         dim_pools: Dict[str, List[Any]] = {}
+        base_years: List[str] = []
         for f in dim_fields:
-            vals = [r.get(f.technical_name) for r in actual_rows if r.get(f.technical_name) is not None]
-            dim_pools[f.technical_name] = vals if vals else ["N/A"]
+            vals = [r.get(f.technical_name) for r in actual_rows if r.get(f.technical_name) is not None and str(r.get(f.technical_name)).strip() != ""]
+            unique_vals = list(dict.fromkeys(str(v) for v in vals))
+            low_t = f.technical_name.lower()
+            if "year" in low_t and "month" not in low_t and "quarter" not in low_t:
+                yr_anchor = int(unique_vals[0]) if (unique_vals and unique_vals[0].isdigit() and len(unique_vals[0]) == 4) else 2025
+                base_years = [str(yr_anchor - 1), str(yr_anchor), str(yr_anchor + 1)]
+                dim_pools[f.technical_name] = base_years
+            elif "month" in low_t or "yearmonth" in low_t:
+                sample_v = unique_vals[0] if unique_vals else "01"
+                if len(sample_v) == 6 and sample_v.isdigit():
+                    yrs = base_years or [str(int(sample_v[:4]) - 1), sample_v[:4], str(int(sample_v[:4]) + 1)]
+                    dim_pools[f.technical_name] = [f"{y}{m:02d}" for y in yrs for m in range(1, 13)]
+                elif len(sample_v) == 7 and "-" in sample_v:
+                    yrs = base_years or [str(int(sample_v[:4]) - 1), sample_v[:4], str(int(sample_v[:4]) + 1)]
+                    dim_pools[f.technical_name] = [f"{y}-{m:02d}" for y in yrs for m in range(1, 13)]
+                else:
+                    dim_pools[f.technical_name] = [f"{m:02d}" for m in range(1, 13)]
+            elif len(unique_vals) <= 1:
+                v0 = unique_vals[0] if unique_vals else ""
+                if "company" in low_t or "bukrs" in low_t:
+                    dim_pools[f.technical_name] = ["1000", "2000", "3000", "1710"]
+                elif "salesorg" in low_t or "vkorg" in low_t:
+                    dim_pools[f.technical_name] = ["1010", "1710", "2100", "2510"]
+                elif "channel" in low_t or "vtweg" in low_t:
+                    dim_pools[f.technical_name] = ["10", "20", "30", "40"]
+                elif "division" in low_t or "spart" in low_t:
+                    dim_pools[f.technical_name] = ["00", "01", "02", "03"]
+                elif "group" in low_t or "kdgrp" in low_t:
+                    dim_pools[f.technical_name] = ["01", "02", "03", "04"]
+                elif "risk" in low_t:
+                    dim_pools[f.technical_name] = ["A", "B", "C", "D"]
+                elif "term" in low_t or "zterm" in low_t:
+                    dim_pools[f.technical_name] = ["NT15", "NT30", "NT45", "NT60"]
+                elif "band" in low_t:
+                    dim_pools[f.technical_name] = ["B0", "B1", "B2", "B3"]
+                elif "curr" in low_t or "waers" in low_t:
+                    dim_pools[f.technical_name] = [v0 or "USD"]
+                elif v0.isdigit() and len(v0) >= 6:
+                    base_n = int(v0)
+                    dim_pools[f.technical_name] = [str(base_n + k).zfill(len(v0)) for k in range(5)]
+                elif v0.isdigit():
+                    dim_pools[f.technical_name] = [str(int(v0) + k * (100 if len(v0) == 4 else 1)).zfill(len(v0)) for k in range(4)]
+                elif len(v0) == 1 and v0.isalpha():
+                    dim_pools[f.technical_name] = ["A", "B", "C", "D"]
+                else:
+                    dim_pools[f.technical_name] = [v0, f"{v0}_2", f"{v0}_3", f"{v0}_4"] if v0 else ["N/A"]
+            else:
+                dim_pools[f.technical_name] = unique_vals
 
         # Profile numerical bounds per measure from actual records
         meas_stats: Dict[str, Dict[str, float]] = {}
+        global_max = 25000.0
+        for f in meas_fields:
+            for r in actual_rows:
+                try:
+                    v = float(r.get(f.technical_name))
+                    if v > 0:
+                        global_max = max(global_max, v)
+                except (TypeError, ValueError):
+                    pass
+
         for f in meas_fields:
             nums = []
             for r in actual_rows:
@@ -194,14 +242,20 @@ class SyntheticBusinessDataGenerator:
                         nums.append(float(r[f.technical_name]))
                 except (TypeError, ValueError):
                     pass
-            if nums:
+            if nums and any(n != 0 for n in nums):
+                lo_v, hi_v = min(nums), max(nums)
+                if hi_v <= lo_v:
+                    lo_v = round(max(100.0, lo_v * 0.5), 2)
+                    hi_v = round(max(15000.0, hi_v * 2.0), 2)
                 meas_stats[f.technical_name] = {
-                    "min": min(nums),
-                    "max": max(nums),
-                    "mean": sum(nums) / len(nums),
+                    "min": lo_v,
+                    "max": hi_v,
+                    "mean": (lo_v + hi_v) / 2,
                 }
             else:
-                meas_stats[f.technical_name] = {"min": 10.0, "max": 1000.0, "mean": 250.0}
+                hi_v = round(global_max * 0.8, 2)
+                lo_v = round(hi_v * 0.15, 2)
+                meas_stats[f.technical_name] = {"min": lo_v, "max": hi_v, "mean": (lo_v + hi_v) / 2}
 
         # Discover semantic measure roles for coherent arithmetic constraints
         def _find_meas(keywords: tuple[str, ...]) -> Optional[str]:
@@ -222,31 +276,50 @@ class SyntheticBusinessDataGenerator:
         disc_pct_f = _find_meas(("discountratio", "discountrate", "discount_rate"))
         backlog_f = _find_meas(("backlog", "opendelivery", "openpo"))
         status_f = next((f.technical_name for f in dim_fields if f.dimension_category == DimensionCategory.STATUS), None)
-        doc_key_fields = [f for f in dim_fields if f.dimension_category == DimensionCategory.DOCUMENT and f.is_key]
+        doc_key_fields = [
+            f for f in dim_fields
+            if f.dimension_category == DimensionCategory.DOCUMENT
+            and f.is_key
+            and any(tok in f.technical_name.lower() for tok in ("document", "order", "invoice", "billing", "vbeln"))
+        ]
 
         synthetic_rows: List[Dict[str, Any]] = []
         seq_base = 8000001000
 
         for idx in range(count):
             # Sample a template row from actual records to preserve real dimension correlations
-            template = rng.choice(actual_rows)
+            template = actual_rows[(idx * 3) % len(actual_rows)]
+            prev_row = synthetic_rows[-1] if synthetic_rows else actual_rows[-1]
             row: Dict[str, Any] = {}
 
-            for f in dim_fields:
+            yrs_list = base_years or ["2024", "2025", "2026"]
+            row_year = yrs_list[(idx // 4) % len(yrs_list)]
+            row_month_num = ((idx * 5) % 12) + 1
+            row_month = f"{row_month_num:02d}"
+
+            for col_idx, f in enumerate(dim_fields):
                 tech = f.technical_name
+                pool = dim_pools[tech]
+                low_t = tech.lower()
                 if f in doc_key_fields:
-                    if "item" in tech.lower() or "item" in (f.label or "").lower():
+                    if "item" in low_t or "item" in (f.label or "").lower():
                         row[tech] = f"{((idx % 3) + 1) * 10:06d}"
                     else:
-                        row[tech] = str(seq_base + (idx // 2))
-                elif f.dimension_category == DimensionCategory.TIME:
-                    # Preserve actual time domain distribution with slight day variation
-                    row[tech] = rng.choice(dim_pools[tech])
-                elif f.dimension_category in (DimensionCategory.GEOGRAPHY, DimensionCategory.ORGANIZATION):
-                    # Keep geo/org pairing coherent with sampled template row 75% of the time
-                    row[tech] = template.get(tech) if rng.random() < 0.75 else rng.choice(dim_pools[tech])
+                        row[tech] = str(seq_base + idx)
+                elif "year" in low_t and "month" not in low_t and "quarter" not in low_t:
+                    row[tech] = row_year
+                elif "yearmonth" in low_t or ("year" in low_t and "month" in low_t):
+                    sample_v = str(template.get(tech) or "")
+                    row[tech] = f"{row_year}-{row_month}" if "-" in sample_v else f"{row_year}{row_month}"
+                elif "month" in low_t:
+                    row[tech] = row_month
                 else:
-                    row[tech] = rng.choice(dim_pools[tech])
+                    cand = pool[(idx * (col_idx + 1) + col_idx * 3) % len(pool)]
+                    if len(pool) > 1 and prev_row is not None and str(cand) == str(prev_row.get(tech)):
+                        other_choices = [x for x in pool if str(x) != str(prev_row.get(tech))]
+                        if other_choices:
+                            cand = other_choices[idx % len(other_choices)]
+                    row[tech] = cand
 
             # Coherent measure synthesis respecting discovered arithmetic & sign constraints
             scale_factor = rng.uniform(0.72, 1.32)

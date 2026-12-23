@@ -179,6 +179,8 @@ class CDSAnalyzeModelRequest(BaseModel):
     synthetic_count: int = Field(default=50, ge=0, le=200)
     seed: int = 42
     privacy_policy: Dict[str, Any] = Field(default_factory=dict)
+    params: Dict[str, Any] = Field(default_factory=dict)
+    preloaded_actual_rows: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 class CDSCrossModelRequest(BaseModel):

@@ -120,20 +120,25 @@ const KPIEditorDrawer = ({
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(16, 42, 67, 0.45)',
+        background: 'rgba(15, 23, 42, 0.5)',
+        backdropFilter: 'blur(2px)',
         zIndex: 1200,
         display: 'flex',
-        justifyContent: 'flex-end',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '16px',
       }}
       onClick={onCancel}
     >
       <aside
         style={{
-          width: '460px',
-          maxWidth: '95vw',
-          height: '100%',
+          width: '560px',
+          maxWidth: '94vw',
+          maxHeight: '86vh',
           background: '#FFFFFF',
-          boxShadow: '-8px 0 30px rgba(16, 42, 67, 0.18)',
+          borderRadius: '12px',
+          boxShadow: '0 20px 44px rgba(15, 23, 42, 0.25)',
+          border: '1px solid #DCE7F3',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -142,7 +147,7 @@ const KPIEditorDrawer = ({
       >
         <div style={{ padding: '14px 18px', background: '#102A43', color: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <div style={{ fontSize: '0.7rem', color: '#91C9ED', fontWeight: 600 }}>KPI CONFIGURATION DRAWER</div>
+            <div style={{ fontSize: '0.7rem', color: '#91C9ED', fontWeight: 600 }}>KPI CONFIGURATION</div>
             <h3 style={{ margin: '2px 0 0', fontSize: '1rem', fontWeight: 700 }}>{form.kpi_name || 'Edit KPI'}</h3>
           </div>
           <button type="button" onClick={onCancel} style={{ background: 'transparent', border: 'none', color: '#FFFFFF', cursor: 'pointer' }} aria-label="Close">

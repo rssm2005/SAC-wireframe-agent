@@ -671,26 +671,7 @@ function App() {
       <header className="top-bar">
         <div className="brand">
           <img src="/Yash.png" alt="Yash Technologies Logo" style={{ height: '32px', marginRight: '12px', objectFit: 'contain' }} />
-          <h1>YASH Technologies - SAP Dashboard Intelligence Agent</h1>
-        </div>
-
-        <div className="controls" style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <div className="mode-switcher" role="group" aria-label="Application Mode">
-            <button
-              type="button"
-              className={`mode-switch-btn ${appMode === 'cds_explorer' ? 'active' : ''}`}
-              onClick={() => setAppMode('cds_explorer')}
-            >
-              SAP CDS Explorer
-            </button>
-            <button
-              type="button"
-              className={`mode-switch-btn ${appMode === 'cds' ? 'active' : ''}`}
-              onClick={() => setAppMode('cds')}
-            >
-              SAP CDS Views
-            </button>
-          </div>
+          <h1>SAC Agent</h1>
         </div>
       </header>
       )}

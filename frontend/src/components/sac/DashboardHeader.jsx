@@ -1,4 +1,5 @@
-import { ArrowLeft, Download, LayoutTemplate, BarChart3, Settings2 } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, Download, LayoutTemplate, BarChart3, Settings2, ChevronDown } from 'lucide-react';
 
 const DashboardHeader = ({
   pageTitle,
@@ -10,8 +11,12 @@ const DashboardHeader = ({
   onToggleBlueprint,
   showBlueprint = false,
   onExportJson,
+  onExportPdf = null,
+  onExportPpt = null,
+  isExporting = false,
   onOpenSettings = null,
 }) => {
+  const [exportOpen, setExportOpen] = useState(false);
   return (
     <header className="sac-header" role="banner">
       <div className="sac-header-left">
@@ -21,37 +26,9 @@ const DashboardHeader = ({
           </span>
           <span className="sac-brand-mark">SAP Analytics Cloud</span>
         </span>
-        <span className="sac-brand-divider" aria-hidden="true" />
-        <nav className="sac-header-breadcrumb" aria-label="Dashboard Breadcrumb">
-          <span className="sac-bc-root">Sales Performance Dashboard</span>
-          <span className="sac-header-slash" aria-hidden="true">/</span>
-          <span className="sac-bc-current">{pageTitle}</span>
-        </nav>
       </div>
 
       <div className="sac-header-right">
-        <span
-          className={`sac-env-pill ${isDemo ? 'demo' : 'live'}`}
-          title={isDemo ? 'Running with locally generated simulated preview data. Zero rows sent to LLM.' : 'Connected to live SAP Datasphere source.'}
-        >
-          <span className="sac-dot" aria-hidden="true" />
-          {isDemo ? 'Demo • Simulated' : 'Live SAP'}
-        </span>
-
-        <span className="sac-meta-chip" title={`Analytical Model: ${modelId || 'SAMPLE_AM'}`}>
-          {modelId || 'SAMPLE_AM'}
-        </span>
-        {recordCount !== null && (
-          <span className="sac-meta-chip" title="Records in active dashboard scope">
-            {recordCount} rows
-          </span>
-        )}
-        <span className="sac-meta-chip currency" title={`Display Currency: ${currency}`}>
-          {currency}
-        </span>
-
-        <span className="sac-meta-divider" aria-hidden="true" />
-
         <div className="sac-header-actions">
           {onBackToWorkflow && (
             <button
@@ -74,15 +51,66 @@ const DashboardHeader = ({
               <LayoutTemplate size={12} /> <span>Blueprint</span>
             </button>
           )}
-          {onExportJson && (
-            <button
-              type="button"
-              className="sac-header-btn"
-              onClick={onExportJson}
-              title="Export Dashboard Specification JSON"
-            >
-              <Download size={12} /> <span>JSON</span>
-            </button>
+          {(onExportJson || onExportPdf || onExportPpt) && (
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="sac-header-btn"
+                disabled={isExporting}
+                onClick={() => setExportOpen((v) => !v)}
+                title="Download Dashboard (JSON, PDF, PPT)"
+              >
+                <Download size={12} /> <span>{isExporting ? 'Exporting...' : 'Download'}</span> <ChevronDown size={11} />
+              </button>
+              {exportOpen && (
+                <div
+                  onMouseLeave={() => setExportOpen(false)}
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 4px)',
+                    right: 0,
+                    minWidth: '148px',
+                    background: '#FFFFFF',
+                    border: '1px solid #CBD5E1',
+                    borderRadius: '6px',
+                    boxShadow: '0 10px 24px rgba(15, 23, 42, 0.18)',
+                    zIndex: 1400,
+                    padding: '4px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                  }}
+                >
+                  {onExportJson && (
+                    <button
+                      type="button"
+                      onClick={() => { setExportOpen(false); onExportJson(); }}
+                      style={{ textAlign: 'left', padding: '6px 10px', fontSize: '0.76rem', fontWeight: 600, color: '#163A5F', background: 'transparent', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+                    >
+                      Download JSON
+                    </button>
+                  )}
+                  {onExportPdf && (
+                    <button
+                      type="button"
+                      onClick={() => { setExportOpen(false); onExportPdf(); }}
+                      style={{ textAlign: 'left', padding: '6px 10px', fontSize: '0.76rem', fontWeight: 600, color: '#163A5F', background: 'transparent', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+                    >
+                      Download PDF
+                    </button>
+                  )}
+                  {onExportPpt && (
+                    <button
+                      type="button"
+                      onClick={() => { setExportOpen(false); onExportPpt(); }}
+                      style={{ textAlign: 'left', padding: '6px 10px', fontSize: '0.76rem', fontWeight: 600, color: '#163A5F', background: 'transparent', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+                    >
+                      Download PPT
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           )}
           {onOpenSettings && (
             <button
@@ -95,14 +123,6 @@ const DashboardHeader = ({
             </button>
           )}
         </div>
-
-        <span
-          className="sac-avatar"
-          title={isDemo ? 'Demo Mode Session (No SAP OAuth required)' : 'Authenticated SAP User'}
-          aria-label={isDemo ? 'Demo Mode' : 'SAP User'}
-        >
-          {isDemo ? 'DM' : 'SA'}
-        </span>
       </div>
     </header>
   );

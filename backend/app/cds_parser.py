@@ -679,8 +679,40 @@ def parse_cds_ddl(ddl_text: str) -> Dict[str, Any]:
             unit_of_measure = _ann_get(el_anns, "Semantics.quantity.unitOfMeasure")
             agg_default = _ann_get(el_anns, "Aggregation.default") or _ann_get(el_anns, "DefaultAggregation")
             exc_agg = _ann_get(el_anns, "AnalyticsDetails.exceptionAggregationSteps")
+            query_axis = _ann_get(el_anns, "AnalyticsDetails.query.axis")
 
-            if any(v is not None for v in (currency_code, unit_of_measure, agg_default, exc_agg)):
+            expr_low = (expr or "").lower()
+            is_columns_axis = str(query_axis or "").upper() == "#COLUMNS"
+            is_numeric_expr = any(
+                tok in expr_low
+                for tok in (
+                    "abap.curr", "abap.quan", "abap.dec", "abap.fltp",
+                    "curr_to_decfloat", "currency_conversion(", "unit_conversion(",
+                    "sum(", "avg(", "count(",
+                )
+            )
+            name_low = el_name.lower()
+            is_dim_suffix = name_low.endswith((
+                "currency", "unit", "uom", "code", "id", "key", "date", "year",
+                "month", "quarter", "band", "type", "status", "group", "name",
+                "text", "description", "flag", "indicator",
+            ))
+            is_measure_name = (
+                not is_key
+                and not is_dim_suffix
+                and any(
+                    tok in name_low
+                    for tok in (
+                        "amount", "amt", "quantity", "qty", "numberof", "count",
+                        "revenue", "sales", "margin", "profit", "cost", "tax",
+                        "discount", "price", "rate", "ratio", "balance", "value",
+                        "volume", "weight", "net", "gross", "target", "actual",
+                    )
+                )
+            )
+
+            if any(v is not None for v in (currency_code, unit_of_measure, agg_default, exc_agg)) or is_columns_axis or is_numeric_expr or is_measure_name:
+                inferred_agg = agg_default or ("AVG" if any(k in name_low for k in ("price", "rate", "ratio", "pct", "percent", "margin")) else "SUM")
                 measures.append(
                     {
                         "name": el_name,
@@ -689,7 +721,7 @@ def parse_cds_ddl(ddl_text: str) -> Dict[str, Any]:
                         "key": is_key,
                         "currencyCode": currency_code,
                         "unitOfMeasure": unit_of_measure,
-                        "aggregation": agg_default,
+                        "aggregation": inferred_agg,
                         "exceptionAggregationSteps": exc_agg,
                         "decimals": _ann_get(el_anns, "AnalyticsDetails.query.decimals"),
                     }

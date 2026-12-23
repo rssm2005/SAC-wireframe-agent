@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
 import {
-  X, Download, Layout, Layers, Database, BarChart3, Palette, Move, CheckCircle2, FileJson,
+  X, Download, Layout, Layers, Database, BarChart3, Palette, Move, CheckCircle2, FileJson, BookOpen,
 } from 'lucide-react';
 
 const SECTIONS = [
+  { id: 'sac_guide', label: '0. How to Build in SAC', icon: BookOpen },
   { id: 'overview', label: '1. Dashboard Overview', icon: Layout },
   { id: 'widgets', label: '2. Widget Config', icon: Layers },
   { id: 'bindings', label: '3. Data Bindings', icon: Database },
@@ -15,7 +16,7 @@ const SECTIONS = [
 ];
 
 const BlueprintViewer = ({ blueprint, onClose }) => {
-  const [activeSection, setActiveSection] = useState('overview');
+  const [activeSection, setActiveSection] = useState('sac_guide');
   const widgets = useMemo(() => blueprint?.widgets || [], [blueprint]);
   const [selectedWidgetId, setSelectedWidgetId] = useState(() => widgets[0]?.widgetId || '');
 
@@ -151,6 +152,86 @@ const BlueprintViewer = ({ blueprint, onClose }) => {
           )}
 
           <div style={{ overflowY: 'auto', padding: '16px 20px', fontSize: '0.8rem', color: '#20364D' }}>
+            {activeSection === 'sac_guide' && (() => {
+              const kpiWidgets = widgets.filter((w) => String(w.widgetType || '').toLowerCase().includes('numeric') || String(w.widgetType || '').toLowerCase().includes('kpi'));
+              const chartWidgets = widgets.filter((w) => !kpiWidgets.includes(w));
+              const filterList = dash.globalFilters || [];
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  <div style={{ padding: '12px 14px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px' }}>
+                    <h4 style={{ margin: '0 0 4px', color: '#163A5F', fontSize: '0.92rem' }}>
+                      Step-by-Step Guide: Building &ldquo;{dash.dashboardName}&rdquo; in SAP Analytics Cloud (SAC)
+                    </h4>
+                    <p style={{ margin: 0, color: '#475569', fontSize: '0.78rem' }}>
+                      Follow these steps inside your SAC tenant to recreate this exact dashboard from SAP S/4HANA CDS View <code>{dash.sourceTechnicalName}</code>.
+                    </p>
+                  </div>
+
+                  <div style={{ padding: '12px 14px', background: '#F8FAFC', border: '1px solid #E2ECF5', borderRadius: '8px' }}>
+                    <strong style={{ color: '#1769C2' }}>Step 1 — Connect Data Source in SAC</strong>
+                    <ol style={{ margin: '6px 0 0 18px', padding: 0, lineHeight: 1.7 }}>
+                      <li>Open <strong>SAP Analytics Cloud</strong> → <strong>Modeler</strong> (or directly inside a new Story) → <strong>Add Data</strong> → <strong>Live Data Connection</strong> (SAP S/4HANA).</li>
+                      <li>Select CDS Consumption View / Query: <code>{dash.sourceTechnicalName}</code> ({dash.sourceCdsView}).</li>
+                      <li>If the CDS view has input parameters (such as Fiscal Year, Month, or Display Currency), set default prompt values when creating the model/story.</li>
+                    </ol>
+                  </div>
+
+                  <div style={{ padding: '12px 14px', background: '#F8FAFC', border: '1px solid #E2ECF5', borderRadius: '8px' }}>
+                    <strong style={{ color: '#1769C2' }}>Step 2 — Create Story &amp; Header</strong>
+                    <ol style={{ margin: '6px 0 0 18px', padding: 0, lineHeight: 1.7 }}>
+                      <li>Go to <strong>Stories</strong> → <strong>Create New</strong> → <strong>Responsive Page</strong> (Optimized Design Experience).</li>
+                      <li>Add a Header Text widget at the top titled: <strong>{dash.dashboardName}</strong>.</li>
+                      <li>Set page canvas background to <code>{dash.backgroundColor || '#F4F8FD'}</code> and theme to <code>{dash.theme || 'SAP Horizon'}</code>.</li>
+                    </ol>
+                  </div>
+
+                  <div style={{ padding: '12px 14px', background: '#F8FAFC', border: '1px solid #E2ECF5', borderRadius: '8px' }}>
+                    <strong style={{ color: '#1769C2' }}>Step 3 — Add Story / Page Filters ({filterList.length} Filters)</strong>
+                    <ol style={{ margin: '6px 0 0 18px', padding: 0, lineHeight: 1.7 }}>
+                      <li>Click <strong>Insert</strong> → <strong>Input Control</strong> (or Page Filter bar) below the title.</li>
+                      {filterList.length > 0 ? (
+                        filterList.slice(0, 5).map((f, i) => (
+                          <li key={i}>Add Dimension Filter: <strong>{f.label || f.field || f}</strong> (<code>{f.field || f}</code>) with <em>Multiple Selection</em> enabled.</li>
+                        ))
+                      ) : (
+                        <li>Add up to 5 key Dimension Input Controls (e.g., CalendarMonth, SalesOrganization, Division, CalendarYear).</li>
+                      )}
+                    </ol>
+                  </div>
+
+                  <div style={{ padding: '12px 14px', background: '#F8FAFC', border: '1px solid #E2ECF5', borderRadius: '8px' }}>
+                    <strong style={{ color: '#1769C2' }}>Step 4 — Add Numeric Point KPIs ({kpiWidgets.length} KPIs in 1 Row)</strong>
+                    <ol style={{ margin: '6px 0 0 18px', padding: 0, lineHeight: 1.7 }}>
+                      {kpiWidgets.map((w, i) => (
+                        <li key={w.widgetId || i}>
+                          Insert <strong>Numeric Point</strong> chart titled <strong>{w.displayTitle}</strong> → bind Measure: <code>{(w.dataBindings?.measures || []).join(', ') || 'Primary Measure'}</code> (Aggregation: <code>{w.chartConfig?.aggregation || 'SUM'}</code>).
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  <div style={{ padding: '12px 14px', background: '#F8FAFC', border: '1px solid #E2ECF5', borderRadius: '8px' }}>
+                    <strong style={{ color: '#1769C2' }}>Step 5 — Add Analytical Charts &amp; Tables ({chartWidgets.length} Widgets in 2 Rows)</strong>
+                    <ol style={{ margin: '6px 0 0 18px', padding: 0, lineHeight: 1.7 }}>
+                      {chartWidgets.map((w, i) => (
+                        <li key={w.widgetId || i}>
+                          Insert <strong>{w.widgetType}</strong> titled <strong>{w.displayTitle}</strong> → Measure(s): <code>{(w.dataBindings?.measures || []).join(', ') || '—'}</code> | Dimension(s): <code>{(w.dataBindings?.dimensions || []).join(', ') || '—'}</code>.
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  <div style={{ padding: '12px 14px', background: '#F8FAFC', border: '1px solid #E2ECF5', borderRadius: '8px' }}>
+                    <strong style={{ color: '#1769C2' }}>Step 6 — Enable Linked Analysis &amp; Save</strong>
+                    <ol style={{ margin: '6px 0 0 18px', padding: 0, lineHeight: 1.7 }}>
+                      <li>On each chart, open <strong>More Actions (…) → Linked Analysis → All Widgets on This Page</strong> so clicking any bar or slice filters the dashboard.</li>
+                      <li>Save the Story in your target SAC folder and verify prompt binding against live S/4HANA data.</li>
+                    </ol>
+                  </div>
+                </div>
+              );
+            })()}
+
             {activeSection === 'overview' && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '12px' }}>
                 {[

@@ -16,6 +16,7 @@ const AnalyticalTable = ({
   unavailable = false,
   unavailableMessage = '',
   pageSize = 0, // 0 = show all rows (compact summary tables); > 0 enables pagination
+  headerExtra = null,
 }) => {
   const [search, setSearch] = useState('');
   const [sortCol, setSortCol] = useState(null);
@@ -118,6 +119,7 @@ const AnalyticalTable = ({
               <Download size={11} /> CSV
             </button>
           )}
+          {headerExtra}
         </div>
       </div>
 

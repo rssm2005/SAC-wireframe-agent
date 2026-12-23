@@ -11,6 +11,7 @@ import datetime
 import logging
 import re
 import ssl
+import time
 import xml.etree.ElementTree as ET
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -234,19 +235,47 @@ def resolve_default_cds_params(
         low_type = p_type.lower()
         if "year" in low_name or "gjahr" in low_type:
             resolved[name] = str(today.year)
+        elif "month" in low_name or "monat" in low_type:
+            resolved[name] = f"{today.month:02d}"
+        elif "quarter" in low_name:
+            resolved[name] = str((today.month - 1) // 3 + 1)
         elif "date" in low_name or "dats" in low_type:
             resolved[name] = today.strftime("%Y%m%d")
         elif "lang" in low_name or "spras" in low_type:
             resolved[name] = "E"
+        elif "curr" in low_name or "waers" in low_type:
+            resolved[name] = "USD"
+        elif "exchange" in low_name or "kurst" in low_type:
+            resolved[name] = "M"
+        elif "company" in low_name or "bukrs" in low_type:
+            resolved[name] = "1000"
+        elif "numc" in low_type:
+            m_len = re.search(r"numc\s*\(\s*(\d+)\s*\)", low_type)
+            n = int(m_len.group(1)) if m_len else 2
+            resolved[name] = "01".rjust(n, "0")[-n:] if n >= 2 else "1"
 
     return resolved, param_types
 
 
 class SAPADTClient:
-    """Async SAP ADT client with persistent httpx.Cookies() session."""
+    """Async SAP ADT client with persistent httpx.AsyncClient + Cookies session and short TTL caches."""
 
     def __init__(self) -> None:
         self._cookies = httpx.Cookies()
+        self._client: Optional[httpx.AsyncClient] = None
+        self._csrf_token: Optional[str] = None
+        self._ddl_cache: Dict[str, Tuple[float, str, str]] = {}
+        self._props_cache: Dict[str, Tuple[float, Dict[str, Optional[str]]]] = {}
+
+    def _get_client(self) -> httpx.AsyncClient:
+        if self._client is None or self._client.is_closed:
+            self._client = httpx.AsyncClient(
+                verify=config.VERIFY_SSL,
+                timeout=60.0,
+                cookies=self._cookies,
+                limits=httpx.Limits(max_keepalive_connections=10, max_connections=20),
+            )
+        return self._client
 
     def _validate_config(self) -> None:
         missing = []
@@ -318,19 +347,15 @@ class SAPADTClient:
         headers = self._build_headers(accept, extra=extra_headers)
         auth = self._build_auth()
         try:
-            async with httpx.AsyncClient(
-                verify=config.VERIFY_SSL,
-                timeout=60.0,
-                cookies=self._cookies,
-            ) as client:
-                response = await client.request(
-                    method=method,
-                    url=url,
-                    headers=headers,
-                    auth=auth,
-                    content=content,
-                )
-                self._cookies.update(response.cookies)
+            client = self._get_client()
+            response = await client.request(
+                method=method,
+                url=url,
+                headers=headers,
+                auth=auth,
+                content=content,
+            )
+            self._cookies.update(response.cookies)
         except httpx.ConnectError as exc:
             msg = str(exc)
             ssl_hint = (
@@ -388,18 +413,35 @@ class SAPADTClient:
                 url=url,
             )
         if response.status_code >= 400:
-            snippet = (response.text or "").strip()[:600]
+            raw_text = (response.text or "").strip()
+            clean_msg = ""
+            if raw_text.startswith("<"):
+                try:
+                    err_root = ET.fromstring(raw_text)
+                    for el in err_root.iter():
+                        if _local_tag(el) in ("localizedMessage", "message") and el.text and el.text.strip():
+                            clean_msg = el.text.strip()
+                            break
+                except ET.ParseError:
+                    pass
+            detail_msg = clean_msg or (raw_text[:600] if raw_text else "Unknown error")
             raise SAPADTError(
                 status_code=response.status_code,
-                detail=f"SAP ADT error (HTTP {response.status_code}) at {url}: {snippet or 'Unknown error'}",
+                detail=detail_msg,
                 url=url,
             )
 
     async def fetch_ddl_source(self, view_name: str) -> Tuple[str, str]:
-        """Fetch raw CDS DDL source text and return (ddl_text, url)."""
+        """Fetch raw CDS DDL source text (with 120s cache) and return (ddl_text, url)."""
+        key = view_name.strip().upper()
+        now = time.monotonic()
+        cached = self._ddl_cache.get(key)
+        if cached and (now - cached[0]) < 120.0:
+            return cached[1], cached[2]
         url = self.get_ddl_source_url(view_name)
         response = await self._request("GET", url, accept="text/plain")
         self._raise_for_status(response, url, context=f"CDS DDL source '{view_name}'")
+        self._ddl_cache[key] = (now, response.text, url)
         return response.text, url
 
     async def search_cds_views(self, query: str = "*", max_results: int = 50) -> List[Dict[str, str]]:

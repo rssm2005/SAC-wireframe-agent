@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Sparkles, BarChart3, Plus, CheckSquare, Square, Pencil, Trash2, ArrowUp, ArrowDown,
+  Sparkles, BarChart3, Plus, CheckSquare, Square, Pencil, Trash2, ArrowUp, ArrowDown, Loader2, LayoutDashboard,
 } from 'lucide-react';
 
 const SAC_CHART_OPTIONS = [
@@ -30,6 +30,7 @@ const ModelRecommendationsPanel = ({
   onMoveKpi,
   onMoveChart,
   onNextToCompose,
+  isGenerating = false,
 }) => {
   const [activeTabId, setActiveTabId] = useState(() => selectedModelIds[0] || '');
 
@@ -61,8 +62,9 @@ const ModelRecommendationsPanel = ({
               Each CDS Consumption View is reviewed independently. Accept, edit, or create custom KPIs and SAC-compatible charts per model.
             </p>
           </div>
-          <button type="button" className="btn-generate" onClick={onNextToCompose}>
-            Compose Dashboards (My Dashboard Workspace) →
+          <button type="button" className="btn-generate" onClick={onNextToCompose} disabled={isGenerating}>
+            {isGenerating ? <Loader2 size={15} className="spin" /> : <LayoutDashboard size={15} />}
+            {isGenerating ? 'Generating Dashboard...' : 'Generate Dashboard'}
           </button>
         </div>
 

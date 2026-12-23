@@ -2,10 +2,14 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-# Load .env from the project root; if absent, load non-placeholder LLM keys from .env.example
+# Load .env from backend/ or project root; if absent, load non-placeholder LLM keys from .env.example
 _project_root = Path(__file__).resolve().parent
 _env_path = _project_root / ".env"
+if not _env_path.exists():
+    _env_path = _project_root.parent / ".env"
 _env_example_path = _project_root / ".env.example"
+if not _env_example_path.exists():
+    _env_example_path = _project_root.parent / ".env.example"
 LOADED_ENV_PATH = None
 
 if _env_path.exists():

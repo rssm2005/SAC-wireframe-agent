@@ -1,9 +1,5 @@
 """
-Source metadata adapters for SAP Dashboard Intelligence Agent.
-
-Adapters are intentionally decoupled by source platform:
-- `datasphere_sample_adapter`: SAP Datasphere Analytical Model (OData EDMX XML sample mode)
-- `s4hana_cds_adapter`: Future SAP S/4HANA CDS View adapter (placeholder interface)
+Source metadata adapters for SAP S/4HANA CDS Views (via SAP ADT).
 """
 
 from adapters.base import (
@@ -12,7 +8,6 @@ from adapters.base import (
     ModelRelationship,
     ExtractedModelMetadata,
 )
-from adapters.datasphere_sample_adapter import DatasphereSampleAdapter
 from adapters.s4hana_cds_adapter import (
     S4HanaCdsAdapter,
     CDSConsumptionViewAdapter,
@@ -24,7 +19,6 @@ __all__ = [
     "RawFieldMetadata",
     "ModelRelationship",
     "ExtractedModelMetadata",
-    "DatasphereSampleAdapter",
     "S4HanaCdsAdapter",
     "CDSConsumptionViewAdapter",
     "CDSMetadataExtractionService",

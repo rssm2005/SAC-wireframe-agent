@@ -11,6 +11,7 @@ Separates S/4HANA CDS ingestion from SAP Datasphere Analytical Models.
 """
 
 from __future__ import annotations
+import asyncio
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import xml.etree.ElementTree as ET
@@ -19,7 +20,6 @@ from pydantic import BaseModel, Field
 
 import config
 from adapters.base import ExtractedModelMetadata, MetadataAdapter, ModelRelationship, ModelSummary, RawFieldMetadata
-from adapters.datasphere_sample_adapter import DatasphereSampleAdapter
 from app.adt_client import SAPADTError, sap_adt_client
 from app.cds_parser import parse_cds_ddl
 
@@ -66,7 +66,6 @@ class CDSConsumptionViewAdapter(MetadataAdapter):
 
     def __init__(self, cds_dir: Optional[Path] = None):
         self.cds_dir = Path(cds_dir) if cds_dir else CDS_SAMPLE_DIR
-        self._edmx_parser = DatasphereSampleAdapter(sample_dir=self.cds_dir, space_id="S4HANA_LOCAL_REF")
 
     @staticmethod
     def is_live_configured() -> bool:
@@ -359,8 +358,10 @@ class CDSConsumptionViewAdapter(MetadataAdapter):
     async def extract_metadata_live(
         self, model_id: str, space_id: Optional[str] = None
     ) -> ExtractedModelMetadata:
-        ddl_text, _ = await sap_adt_client.fetch_ddl_source(model_id)
-        props = await sap_adt_client.fetch_object_properties(model_id)
+        (ddl_text, _), props = await asyncio.gather(
+            sap_adt_client.fetch_ddl_source(model_id),
+            sap_adt_client.fetch_object_properties(model_id),
+        )
         parsed = parse_cds_ddl(ddl_text)
         return self._adt_parsed_to_extracted(parsed, props=props, space_id=space_id)
 
@@ -537,8 +538,10 @@ class CDSMetadataExtractionService:
         self.adapter = adapter or CDSConsumptionViewAdapter()
 
     async def extract_package_live(self, model_id: str, space_id: Optional[str] = None) -> CDSExtractedPackage:
-        ddl_text, _ = await sap_adt_client.fetch_ddl_source(model_id)
-        props = await sap_adt_client.fetch_object_properties(model_id)
+        (ddl_text, _), props = await asyncio.gather(
+            sap_adt_client.fetch_ddl_source(model_id),
+            sap_adt_client.fetch_object_properties(model_id),
+        )
         parsed = parse_cds_ddl(ddl_text)
         extracted = self.adapter._adt_parsed_to_extracted(parsed, props=props, space_id=space_id)
         return CDSExtractedPackage(

@@ -38,16 +38,38 @@ import Heatmap from '../sac/Heatmap';
 import FitAnalyticalTable from '../sac/FitAnalyticalTable';
 import DashboardFooter from '../sac/DashboardFooter';
 
+function resolveNonZeroMeasure(rows, measureName) {
+  if (!rows?.length || !measureName) return measureName;
+  const hasNonZero = (f) =>
+    rows.some((r) => {
+      const v = Number(r?.[f]);
+      return Number.isFinite(v) && v !== 0;
+    });
+  if (hasNonZero(measureName)) return measureName;
+
+  const sample = rows[0] || {};
+  const numericKeys = Object.keys(sample).filter(
+    (k) => !k.startsWith('__') && hasNonZero(k) && !/month|year|quarter|day|id|code|org|div/i.test(k),
+  );
+  if (!numericKeys.length) return measureName;
+  const low = String(measureName).toLowerCase();
+  if (low.includes('target') || low.includes('plan') || low.includes('budget')) {
+    return numericKeys.find((k) => /target|plan|budget/i.test(k)) || numericKeys[0];
+  }
+  return numericKeys.find((k) => /actual|net|amount|revenue|sales|qty|quantity/i.test(k)) || numericKeys[0];
+}
+
 function evaluateKpiOnRows(rows, kpi) {
   if (!rows.length || !kpi.measures?.length) return null;
   const agg = (kpi.aggregation || 'SUM').toUpperCase();
   const titleLow = String(kpi.title || '').toLowerCase();
   const formula = String(kpi.formula || '');
-  const m0 = kpi.measures[0];
+  const m0 = resolveNonZeroMeasure(rows, kpi.measures[0]);
+  const m1 = kpi.measures[1] ? resolveNonZeroMeasure(rows, kpi.measures[1]) : undefined;
 
-  if (kpi.measures.length >= 2) {
-    const s0 = sumField(rows, kpi.measures[0]);
-    const s1 = sumField(rows, kpi.measures[1]);
+  if (m1) {
+    const s0 = sumField(rows, m0);
+    const s1 = sumField(rows, m1);
     // Gross Margin % = (SUM(rev) - SUM(cost)) / SUM(rev) * 100
     if ((formula.includes('-') && formula.includes('/') && formula.includes('100')) || (titleLow.includes('margin') && titleLow.includes('%'))) {
       return s0 !== 0 ? ((s0 - s1) / s0) * 100 : 0;
@@ -58,8 +80,8 @@ function evaluateKpiOnRows(rows, kpi) {
     }
     // Ratios / Averages (e.g., ASP = SUM(rev) / SUM(qty), AOV = SUM(rev) / COUNT)
     if (formula.includes('/')) {
-      const m1IsCount = String(kpi.measures[1] || '').toLowerCase().includes('count');
-      const denom = m1IsCount ? sumField(rows, kpi.measures[1]) : s1;
+      const m1IsCount = String(m1 || '').toLowerCase().includes('count');
+      const denom = m1IsCount ? sumField(rows, m1) : s1;
       return denom !== 0 ? s0 / denom : 0;
     }
   }
@@ -100,7 +122,7 @@ const LLMBlueprintDashboard = ({
   modelAnalyses = {},
   onBack,
 }) => {
-  const [lineageMode, setLineageMode] = useState('actual');
+  const [lineageMode, setLineageMode] = useState('exploratory');
   const [activeFilters, setActiveFilters] = useState({});
   const [linkedSelections, setLinkedSelections] = useState({});
   const [showRationale, setShowRationale] = useState(true);
@@ -162,8 +184,17 @@ const LLMBlueprintDashboard = ({
 
   if (!blueprint) return null;
 
+  const getAnalysisForModel = (modelId) => {
+    if (!modelId) return primaryAnalysis;
+    if (modelAnalyses[modelId]) return modelAnalyses[modelId];
+    const matched = Object.keys(modelAnalyses).find(
+      (k) => k.toLowerCase() === String(modelId).toLowerCase(),
+    );
+    return matched ? modelAnalyses[matched] : primaryAnalysis;
+  };
+
   const getRows = (modelId, comp = null) => {
-    const an = modelAnalyses[modelId];
+    const an = getAnalysisForModel(modelId);
     if (!an) return [];
     const base = lineageMode === 'actual' ? (an.actual_rows || []) : (an.exploratory_rows || []);
     return filterRowsByLinkedSelections(applyLlmFilters(base), linkedSelections, comp);
@@ -188,8 +219,8 @@ const LLMBlueprintDashboard = ({
 
   const renderComponent = (comp) => {
     const rows = getRows(comp.source_model_id, comp);
-    const m0 = comp.measures?.[0];
-    const m1 = comp.measures?.[1];
+    const m0 = resolveNonZeroMeasure(rows, comp.measures?.[0]);
+    const m1 = resolveNonZeroMeasure(rows, comp.measures?.[1]);
     const d0 = comp.dimensions?.[0];
 
     // HEATMAP
@@ -522,14 +553,14 @@ const LLMBlueprintDashboard = ({
                 className={`sac-seg-btn ${lineageMode === 'actual' ? 'active' : ''}`}
                 onClick={() => setLineageMode('actual')}
               >
-                Actuals (20)
+                Actuals ({primaryAnalysis?.actual_rows?.length ?? 20})
               </button>
               <button
                 type="button"
                 className={`sac-seg-btn ${lineageMode === 'exploratory' ? 'active' : ''}`}
                 onClick={() => setLineageMode('exploratory')}
               >
-                Exploratory (90)
+                Exploratory ({primaryAnalysis?.exploratory_rows?.length ?? 70})
               </button>
             </div>
             <button

@@ -314,6 +314,34 @@ class ChartRecommendationService:
                     sec_meas=secondary_meas.technical_name if secondary_meas and secondary_meas.technical_name != primary_meas.technical_name else None,
                 )
 
+        # 7. Guarantee at least 4 charts per model/dashboard using remaining dimensions & measures
+        fallback_dims = [
+            d for d in model.dimensions
+            if not d.is_hidden and d.dimension_category != DimensionCategory.TIME
+        ] + [d for d in model.time_dimensions if not d.is_hidden]
+        fallback_types = ["bar_column", "donut", "line", "stacked_bar_column"]
+        t_idx = 0
+        for d in fallback_dims:
+            if len(recs) >= 4 or len(recs) >= max_charts:
+                break
+            for m in meas_candidates:
+                if len(recs) >= 4 or len(recs) >= max_charts:
+                    break
+                if (m.technical_name, (d.technical_name,)) in seen_signatures:
+                    continue
+                ctype = fallback_types[t_idx % len(fallback_types)]
+                t_idx += 1
+                _add_chart(
+                    ctype,
+                    m.technical_name,
+                    [d.technical_name],
+                    f"{m.label} by {d.label}",
+                    f"Breaks down {m.label} across {d.label} for comparative insight.",
+                    82.0 - len(recs),
+                    question=f"How does {m.label} vary by {d.label}?",
+                    comparison="Dimensional breakdown",
+                )
+
         recs.sort(key=lambda r: r.suitability_score, reverse=True)
         logger.info(
             "ChartRecommendationService model=%s recommended=%d donuts=%d types=%s",

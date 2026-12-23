@@ -20,7 +20,7 @@ from utils.models import (
     CDSAnalyzeModelRequest, CDSCrossModelRequest, CDSValidateChartRequest,
     CDSGenerateDashboardsRequest, CDSLLMDesignRequest,
 )
-from adapters import DatasphereSampleAdapter, CDSConsumptionViewAdapter, CDSMetadataExtractionService
+from adapters import CDSConsumptionViewAdapter, CDSMetadataExtractionService
 from agents.profiler import profile_fields, build_shape
 from agents.selector import select_charts
 from agents.classifier import classify_model
@@ -53,7 +53,6 @@ from utils.sac_visualization_registry import REGISTRY_VERSION as SAC_REGISTRY_VE
 from utils.design import load_guidelines, style_for_chart, check_accessibility
 from agents.builder import build_widget_payload, build_story_payload
 from agents.drift import find_missing_fields, propose_repairs, triage, apply_repair
-from cds_connector.client import SAPODataError
 from app.adt_client import SAPADTError, resolve_default_cds_params, sap_adt_client
 from app.router import router as adt_router
 
@@ -191,21 +190,8 @@ def simulate_drift(request: SimulateDriftRequest):
     )
 
 # ============================================================================
-# Demo Mode Endpoints (Works without SAP OAuth credentials)
+# Demo Mode Endpoints (Disabled — CDS ADT Only)
 # ============================================================================
-
-demo_adapter = DatasphereSampleAdapter()
-
-
-def _extract_and_classify(model_id: str, space_id: str = None):
-    try:
-        extracted = demo_adapter.extract_metadata(model_id=model_id, space_id=space_id)
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Failed to parse sample model '{model_id}': {exc}")
-    classified = classify_model(extracted)
-    return extracted, classified
 
 
 @app.get("/api/v1/demo/status")
@@ -327,11 +313,21 @@ async def cds_analyze_single_model(req: CDSAnalyzeModelRequest):
     pkg, classified = await _extract_and_classify_cds(req.model_id, req.space_id)
     policy = LlmDataSharingPolicy(**req.privacy_policy) if req.privacy_policy else LlmDataSharingPolicy()
 
-    actual_rows, origin, is_live, fetch_note = await _retrieve_live_actuals(
-        classified.model_id,
-        limit=req.actual_limit,
-        parameters=pkg.metadata.model_annotations.get("parameters"),
-    )
+    if req.preloaded_actual_rows:
+        actual_rows = req.preloaded_actual_rows[: req.actual_limit]
+        origin, is_live, fetch_note = "live_s4hana_adt", True, None
+        kpi_resp = await asyncio.to_thread(recommend_kpis, classified, 5, 6)
+    else:
+        (actual_rows, origin, is_live, fetch_note), kpi_resp = await asyncio.gather(
+            _retrieve_live_actuals(
+                classified.model_id,
+                limit=req.actual_limit,
+                parameters=pkg.metadata.model_annotations.get("parameters"),
+                user_params=req.params,
+            ),
+            asyncio.to_thread(recommend_kpis, classified, 5, 6),
+        )
+    actual_rows = _align_rows_to_model(actual_rows, classified)
     privacy_report = cds_preview_service.apply_privacy_policy(actual_rows, classified, policy)
     synthetic_rows = cds_synth_generator.generate_from_actual(
         actual_rows, classified, count=req.synthetic_count, seed=req.seed
@@ -374,7 +370,6 @@ async def cds_analyze_single_model(req: CDSAnalyzeModelRequest):
     ]
 
     understanding = cds_understanding_engine.analyze(classified, actual_rows, lineage_scope="actual_only")
-    kpi_resp = await asyncio.to_thread(recommend_kpis, classified, 5, 6)
     scored_kpis = cds_kpi_scorer.score_all(kpi_resp.kpis, classified, understanding, actual_rows)
     recommended_charts = cds_chart_recommender.recommend(classified, understanding, max_charts=6)
 
@@ -499,10 +494,31 @@ cds_custom_kpi_service = CustomKPIService()
 sac_blueprint_generator = SACBlueprintGenerator()
 
 
+def _align_rows_to_model(rows: List[Dict[str, Any]], classified_model) -> List[Dict[str, Any]]:
+    """Align SAP ADT uppercase column keys to canonical CDS field names and coerce measure numbers."""
+    canon_by_lower = {f.technical_name.lower(): f.technical_name for f in classified_model.fields}
+    measure_names = {f.technical_name for f in classified_model.fields if f.role.value == "measure"}
+    aligned: List[Dict[str, Any]] = []
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        out: Dict[str, Any] = {}
+        for k, v in r.items():
+            canon_k = canon_by_lower.get(str(k).lower(), k)
+            if canon_k in measure_names and isinstance(v, str) and v.strip() != "":
+                try:
+                    v = float(v.strip())
+                except ValueError:
+                    pass
+            out[canon_k] = v
+        aligned.append(out)
+    return aligned
+
+
 async def _extract_and_classify_cds(model_id: str, space_id: str | None = None):
     try:
         pkg = await cds_extractor.extract_package_live(model_id=model_id, space_id=space_id)
-    except (SAPADTError, SAPODataError) as exc:
+    except SAPADTError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"CDS metadata extraction failed: {exc}")
@@ -510,10 +526,15 @@ async def _extract_and_classify_cds(model_id: str, space_id: str | None = None):
     return pkg, classified
 
 
-async def _retrieve_live_actuals(model_id: str, limit: int = 20, parameters: list | None = None):
+async def _retrieve_live_actuals(
+    model_id: str,
+    limit: int = 20,
+    parameters: list | None = None,
+    user_params: dict | None = None,
+):
     """Fetch top N live rows from SAP ADT DataPreview for the given CDS view."""
     try:
-        param_dict, param_types = resolve_default_cds_params(parameters or [], {})
+        param_dict, param_types = resolve_default_cds_params(parameters or [], user_params or {})
         res = await sap_adt_client.fetch_data_preview(
             view_name=model_id,
             top=min(limit, 20),
@@ -568,7 +589,7 @@ async def cds_list_views(search: str | None = None, business_area: str | None = 
             "business_areas": areas,
             "connection_status": cds_adapter.get_connection_status(),
         }
-    except (SAPADTError, SAPODataError) as exc:
+    except SAPADTError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"CDS view discovery failed: {exc}")
@@ -592,7 +613,9 @@ async def cds_extract_data(req: CDSDataExtractionRequest):
         classified.model_id,
         limit=req.actual_limit,
         parameters=pkg.metadata.model_annotations.get("parameters"),
+        user_params=req.params,
     )
+    actual_rows = _align_rows_to_model(actual_rows, classified)
     privacy_report = cds_preview_service.apply_privacy_policy(actual_rows, classified, policy)
     synthetic_rows = cds_synth_generator.generate_from_actual(
         actual_rows, classified, count=req.synthetic_count, seed=req.seed
@@ -753,4 +776,4 @@ async def cds_generate_wireframe(req: CDSWireframeRequest):
 
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8001, reload=True)
